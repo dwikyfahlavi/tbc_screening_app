@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "352670752461",
+    "project_id": "screeningtbc",
+    "storage_bucket": "screeningtbc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:352670752461:android:70f8e56ff2f7db3667d384",
+        "android_client_info": {
+          "package_name": "com.example.tbc_screening_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7qQL9YkYptP64xhJj1XDrVfjC182rzpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
