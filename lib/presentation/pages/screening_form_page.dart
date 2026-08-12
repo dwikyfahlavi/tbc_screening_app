@@ -23,8 +23,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
   String name = '';
   String email = '';
   String desa = '';
-  bool _isLoading = true;
-  String? _errorMessage;
+  String puskesmas = '';
 
   // Controllers for text fields
   final TextEditingController _nameController = TextEditingController();
@@ -111,18 +110,11 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
             name = snapshot.data()?['name'] ?? '';
             email = snapshot.data()?['email'] ?? '';
             desa = snapshot.data()?['alamat'] ?? '';
-            _isLoading = false;
+            puskesmas = snapshot.data()?['puskesmas'] ?? '';
           });
         }
       });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.toString();
-          _isLoading = false;
-        });
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _selectDateOfBirth(BuildContext context) async {
@@ -288,6 +280,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
         examinerName: name,
         examinerEmail: email,
         desa: desa,
+        puskesmas: puskesmas,
         status: _isSuspectedTBC() ? 'Tersangka TBC' : 'Bukan TBC',
         participantType: _selectedParticipantType,
         kontakTbValue: _kontakTbValue,
@@ -306,7 +299,6 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return BlocListener<ScreeningCubit, ScreeningState>(
       listener: (context, state) {
         if (state is ScreeningLoading) {
@@ -363,21 +355,35 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F8FA),
         appBar: AppBar(
-          title: const Text('Form Skrining TBC'),
-          backgroundColor: Colors.blueAccent,
+          title: const Text(
+            'Form Skrining TBC',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+          ),
+          backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
           elevation: 0,
+          flexibleSpace: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF2F6BFF), Color(0xFF00C2CB)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(18.0),
-          child: InkWell(
-            onTap: () {
-              FocusScope.of(context).unfocus(); // Dismiss keyboard on tap
-            },
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () =>
+                FocusScope.of(context).unfocus(), // Dismiss keyboard on tap
             child: Form(
               key: _formKey,
               child: Column(
                 children: [
+                  const _FormIntroCard(),
+                  const SizedBox(height: 16),
                   _sectionCard(
                     icon: Icons.person,
                     color: Colors.teal,
@@ -387,12 +393,15 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _nameController,
                           labelText: 'Nama',
+                          prefixIcon: Icons.badge_outlined,
                           validator: (value) =>
                               value!.isEmpty ? 'Nama harus diisi' : null,
                         ),
                         CustomTextField(
                           controller: _nikController,
                           labelText: 'NIK',
+                          prefixIcon: Icons.credit_card_outlined,
+                          hintText: '16 digit sesuai KTP',
                           keyboardType: TextInputType.number,
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -407,11 +416,13 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _addressController,
                           labelText: 'Alamat',
+                          prefixIcon: Icons.home_outlined,
                           maxLines: 3,
                         ),
                         CustomTextField(
                           controller: _occupationController,
                           labelText: 'Pekerjaan',
+                          prefixIcon: Icons.work_outline,
                         ),
                         GestureDetector(
                           onTap: () => _selectDateOfBirth(context),
@@ -419,6 +430,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             child: CustomTextField(
                               controller: _dobController,
                               labelText: 'Tanggal Lahir/Usia',
+                              prefixIcon: Icons.calendar_today_outlined,
                               readOnly: true,
                               validator: (value) => value!.isEmpty
                                   ? 'Tanggal Lahir harus diisi'
@@ -431,41 +443,37 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Jenis Kelamin:',
-                                  style: TextStyle(fontSize: 16)),
+                              const Text('Jenis Kelamin',
+                                  style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 8),
                               Row(
                                 children: [
                                   Expanded(
-                                    child: RadioListTile<String>(
-                                      title: const Text('Laki-Laki'),
-                                      value: 'Laki-Laki',
-                                      groupValue: _selectedGender,
-                                      activeColor: Colors.teal,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _selectedGender = value;
-                                        });
-                                      },
+                                    child: _SelectableOption(
+                                      label: 'Laki-Laki',
+                                      icon: Icons.male_rounded,
+                                      selected: _selectedGender == 'Laki-Laki',
+                                      onTap: () => setState(
+                                          () => _selectedGender = 'Laki-Laki'),
                                     ),
                                   ),
+                                  const SizedBox(width: 10),
                                   Expanded(
-                                    child: RadioListTile<String>(
-                                      title: const Text('Wanita'),
-                                      value: 'Wanita',
-                                      groupValue: _selectedGender,
-                                      activeColor: Colors.teal,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _selectedGender = value;
-                                        });
-                                      },
+                                    child: _SelectableOption(
+                                      label: 'Wanita',
+                                      icon: Icons.female_rounded,
+                                      selected: _selectedGender == 'Wanita',
+                                      onTap: () => setState(
+                                          () => _selectedGender = 'Wanita'),
                                     ),
                                   ),
                                 ],
                               ),
                               if (_selectedGender == null)
                                 const Padding(
-                                  padding: EdgeInsets.only(left: 12.0),
+                                  padding: EdgeInsets.only(left: 4.0, top: 6),
                                   child: Text('Jenis kelamin harus dipilih',
                                       style: TextStyle(
                                           color: Colors.red, fontSize: 12)),
@@ -476,11 +484,13 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _phoneNumberController,
                           labelText: 'No. HP',
+                          prefixIcon: Icons.phone_outlined,
                           keyboardType: TextInputType.phone,
                         ),
                         CustomTextField(
                           controller: _emailController,
                           labelText: 'Email',
+                          prefixIcon: Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress,
                         ),
                       ],
@@ -496,6 +506,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _temperatureController,
                           labelText: 'Suhu (°C)',
+                          prefixIcon: Icons.thermostat_outlined,
                           keyboardType: TextInputType.number,
                           validator: (value) =>
                               value!.isEmpty ? 'Suhu harus diisi' : null,
@@ -503,6 +514,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _bloodPressureController,
                           labelText: 'Tekanan Darah (MmHg)',
+                          prefixIcon: Icons.favorite_outline,
                           validator: (value) => value!.isEmpty
                               ? 'Tekanan Darah harus diisi'
                               : null,
@@ -510,6 +522,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _weightController,
                           labelText: 'Berat Badan (Kg)',
+                          prefixIcon: Icons.monitor_weight_outlined,
                           keyboardType: TextInputType.number,
                           validator: (value) =>
                               value!.isEmpty ? 'Berat Badan harus diisi' : null,
@@ -517,6 +530,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         CustomTextField(
                           controller: _heightController,
                           labelText: 'Tinggi Badan (Cm)',
+                          prefixIcon: Icons.height_outlined,
                           keyboardType: TextInputType.number,
                           validator: (value) => value!.isEmpty
                               ? 'Tinggi Badan harus diisi'
@@ -573,40 +587,47 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                     margin: EdgeInsets.zero,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 18),
+                          horizontal: 16, vertical: 18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Jenis Peserta:',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 16)),
                           Row(
-                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                backgroundColor:
+                                    Colors.indigo.withOpacity(0.15),
+                                child: const Icon(Icons.groups_2_outlined,
+                                    color: Colors.indigo),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text('Jenis Peserta',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17,
+                                      color: Colors.indigo)),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
                             children: [
                               Expanded(
-                                child: RadioListTile<String>(
-                                  title: const Text('Dewasa'),
-                                  value: 'Dewasa',
-                                  groupValue: _selectedParticipantType,
-                                  activeColor: Colors.teal,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _selectedParticipantType = value;
-                                    });
-                                  },
+                                child: _SelectableOption(
+                                  label: 'Dewasa',
+                                  icon: Icons.person_rounded,
+                                  selected:
+                                      _selectedParticipantType == 'Dewasa',
+                                  onTap: () => setState(() =>
+                                      _selectedParticipantType = 'Dewasa'),
                                 ),
                               ),
+                              const SizedBox(width: 10),
                               Expanded(
-                                child: RadioListTile<String>(
-                                  title: const Text('Anak'),
-                                  value: 'Anak',
-                                  groupValue: _selectedParticipantType,
-                                  activeColor: Colors.teal,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _selectedParticipantType = value;
-                                    });
-                                  },
+                                child: _SelectableOption(
+                                  label: 'Anak',
+                                  icon: Icons.child_care_rounded,
+                                  selected: _selectedParticipantType == 'Anak',
+                                  onTap: () => setState(
+                                      () => _selectedParticipantType = 'Anak'),
                                 ),
                               ),
                             ],
@@ -889,34 +910,68 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  Card(
-                    color: _isSuspectedTBC()
-                        ? Colors.red.shade50
-                        : Colors.green.shade50,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 18, horizontal: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('TERDUGA TBC: ',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold)),
-                          Text(
-                            _isSuspectedTBC() ? 'YA' : 'TIDAK',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  _isSuspectedTBC() ? Colors.red : Colors.green,
+                  Builder(
+                    builder: (context) {
+                      final bool suspected = _isSuspectedTBC();
+                      final Color color = suspected ? Colors.red : Colors.green;
+                      return Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: color.withOpacity(0.35)),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 18, horizontal: 18),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 26,
+                              backgroundColor: color.withOpacity(0.15),
+                              child: Icon(
+                                suspected
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.verified_rounded,
+                                color: color,
+                                size: 30,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Hasil Penilaian',
+                                    style: TextStyle(
+                                        fontSize: 13, color: Colors.black54),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    suspected
+                                        ? 'TERDUGA TBC'
+                                        : 'BUKAN TERDUGA TBC',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: color,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    suspected
+                                        ? 'Disarankan untuk pemeriksaan lanjutan.'
+                                        : 'Tidak ditemukan indikasi terduga TBC.',
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.black54),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 24),
                   SizedBox(
@@ -1059,6 +1114,120 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Informative header shown at the top of the screening form
+class _FormIntroCard extends StatelessWidget {
+  const _FormIntroCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2F6BFF), Color(0xFF00C2CB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2F6BFF).withOpacity(0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: const Row(
+        children: [
+          CircleAvatar(
+            radius: 26,
+            backgroundColor: Colors.white24,
+            child: Icon(Icons.health_and_safety_outlined,
+                color: Colors.white, size: 30),
+          ),
+          SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Skrining TBC',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Lengkapi data di bawah dengan teliti. Hasil penilaian akan muncul otomatis di bagian bawah.',
+                  style: TextStyle(color: Colors.white, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Modern selectable option used for gender and participant type
+class _SelectableOption extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SelectableOption({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const Color accent = Color(0xFF2F6BFF);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? accent.withOpacity(0.10) : const Color(0xFFF3F5F9),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? accent : Colors.grey.shade200,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 20, color: selected ? accent : Colors.blueGrey.shade400),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  color: selected ? accent : Colors.blueGrey.shade600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

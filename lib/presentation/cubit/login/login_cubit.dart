@@ -32,6 +32,8 @@ class LoginCubit extends Cubit<LoginState> {
         errorMessage = 'The email address is not valid.';
       } else if (e.code == 'user-disabled') {
         errorMessage = 'This user account has been disabled.';
+      } else if (e.code == 'too-many-requests') {
+        errorMessage = 'Too many requests. Please try again later.';
       } else {
         errorMessage =
             'Login failed: ${e.message ?? "An unknown error occurred."}';

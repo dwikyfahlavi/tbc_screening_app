@@ -44,6 +44,7 @@ class ScreeningModel extends Equatable {
   final String examinerName;
   final String examinerEmail;
   final String desa;
+  final String? puskesmas;
   final String status;
 
   // Children-specific properties
@@ -100,6 +101,7 @@ class ScreeningModel extends Equatable {
     required this.examinerName,
     required this.examinerEmail,
     required this.desa,
+    this.puskesmas,
     required this.status,
     // Children-specific
     this.participantType,
@@ -157,6 +159,7 @@ class ScreeningModel extends Equatable {
       examinerName: json['examinerName'] as String,
       examinerEmail: json['examinerEmail'] as String,
       desa: json['desa'] as String,
+      puskesmas: json['puskesmas'] as String?,
       status: json['status'] as String,
       // Children-specific
       participantType: json['participantType'] as String?,
@@ -215,6 +218,7 @@ class ScreeningModel extends Equatable {
       'examinerName': examinerName,
       'examinerEmail': examinerEmail,
       'desa': desa,
+      'puskesmas': puskesmas,
       'status': status,
       // Children-specific
       'participantType': participantType,
@@ -273,6 +277,7 @@ class ScreeningModel extends Equatable {
         examinerName,
         examinerEmail,
         desa,
+        puskesmas,
         status,
         // Children-specific
         participantType,

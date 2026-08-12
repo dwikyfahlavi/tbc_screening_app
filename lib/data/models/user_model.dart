@@ -2,12 +2,14 @@ class UserModel {
   final String name;
   final String email;
   final String alamat;
+  final String? puskesmas;
   final String role;
 
   UserModel({
     required this.name,
     required this.email,
     required this.alamat,
+    this.puskesmas,
     required this.role,
   });
 
@@ -16,6 +18,7 @@ class UserModel {
       name: json['name'] as String,
       email: json['email'] as String,
       alamat: json['alamat'] as String,
+      puskesmas: json['puskesmas'] as String?,
       role: json['role'] as String,
     );
   }
@@ -25,6 +28,7 @@ class UserModel {
       'name': name,
       'email': email,
       'alamat': alamat,
+      'puskesmas': puskesmas,
       'role': role,
     };
   }
