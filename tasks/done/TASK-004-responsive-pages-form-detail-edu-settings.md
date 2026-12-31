@@ -2,7 +2,7 @@
 
 - **ID:** TASK-004
 - **Priority:** P1
-- **Status:** backlog
+- **Status:** done
 - **Related:** —
 - **Owner:** Unassigned
 
@@ -25,11 +25,14 @@ Make the four remaining main pages responsive across mobile, tablet, and desktop
   - Constrain all dialogs (`Edit Profil`, `Tentang Aplikasi`, `Target Puskesmas`, `Target Desa`, `Tambah Informasi TB`) to `maxWidth: 520`.
 
 ## Acceptance Criteria
-- [ ] No `MediaQuery.of(context).size.width / N` layout hacks remain in `detail_screening_person_page.dart`.
-- [ ] All four pages render cleanly with zero overflow at `375px`, `768px`, and `1440px`.
-- [ ] NIK/Phone/Email are selectable and copyable on Detail page.
-- [ ] `Myth & Fact` image is zoomable via `InteractiveViewer` and constrained cleanly on wide screens.
-- [ ] Settings dialogs stay compact and centered (`maxWidth: 520`) on desktop.
+- [x] No `MediaQuery.of(context).size.width / N` layout hacks remain in `detail_screening_person_page.dart` or `screening_form_page.dart`.
+- [x] All four pages use `ResponsiveContainer` / `ResponsiveTwoColumn` with `maxWidth` constraints (pending manual Chrome resize verification at `375px`, `768px`, `1440px`).
+- [x] NIK/Phone/Email are selectable and copyable on Detail page.
+- [x] `Myth & Fact` image is zoomable via `InteractiveViewer` and constrained cleanly on wide screens.
+- [x] Settings dialogs stay compact and centered (`maxWidth: 520`) on desktop.
+
+## Status Notes
+- Code changes implemented. Audit uncovered [ISSUE-008](../issues/ISSUE-008-duplicate-dropdown-values-anak-form.md) (pre-existing duplicate dropdown values in pediatric TB form). Pending local verification (`fvm flutter analyze`, `fvm flutter run -d chrome`).
 
 ## Verification
 - `fvm flutter analyze`

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/presentation/widgets/custom_text_field_widget.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 import '../../data/datasources/firebase_service.dart';
 import '../../data/models/screening_model.dart';
@@ -68,16 +72,20 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
 
   String? _selectedParticipantType;
   int? _kontakTbValue;
+  String? _ujiTuberkulinKey;
   int? _ujiTuberkulinValue;
   int? _giziValue;
   int? _demamValue;
   int? _batukKronikValue;
   int? _pembesaranKelenjarValue;
+  String? _pembengkakanKey;
   int? _pembengkakanValue;
   int? _fotoToraksValue;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSubscription;
 
   @override
   void dispose() {
+    _userSubscription?.cancel();
     _nameController.dispose();
     _nikController.dispose();
     _addressController.dispose();
@@ -104,7 +112,9 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
 
   Future<void> _fetchScreeningData() async {
     try {
-      _firebaseService.getUserCollection().snapshots().listen((snapshot) {
+      _userSubscription?.cancel();
+      _userSubscription =
+          _firebaseService.getUserCollection().snapshots().listen((snapshot) {
         if (mounted) {
           setState(() {
             name = snapshot.data()?['name'] ?? '';
@@ -379,6 +389,16 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
             _nightSweats = false;
             _shortnessOfBreath = false;
             _swollenLymphNodes = false;
+            _kontakTbValue = null;
+            _ujiTuberkulinKey = null;
+            _ujiTuberkulinValue = null;
+            _giziValue = null;
+            _demamValue = null;
+            _batukKronikValue = null;
+            _pembesaranKelenjarValue = null;
+            _pembengkakanKey = null;
+            _pembengkakanValue = null;
+            _fotoToraksValue = null;
           });
         } else if (state is ScreeningError) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -407,12 +427,19 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
           ),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () =>
-                FocusScope.of(context).unfocus(), // Dismiss keyboard on tap
-            child: Form(
+          padding: EdgeInsets.fromLTRB(
+            Responsive.horizontalPadding(context),
+            18,
+            Responsive.horizontalPadding(context),
+            24,
+          ),
+          child: ResponsiveContainer(
+            maxWidth: Responsive.formMaxWidth,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () =>
+                  FocusScope.of(context).unfocus(), // Dismiss keyboard on tap
+              child: Form(
               key: _formKey,
               child: Column(
                 children: [
@@ -424,28 +451,32 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                     title: 'Identitas Diri Peserta',
                     child: Column(
                       children: [
-                        CustomTextField(
-                          controller: _nameController,
-                          labelText: 'Nama',
-                          prefixIcon: Icons.badge_outlined,
-                          validator: (value) =>
-                              value!.isEmpty ? 'Nama harus diisi' : null,
-                        ),
-                        CustomTextField(
-                          controller: _nikController,
-                          labelText: 'NIK',
-                          prefixIcon: Icons.credit_card_outlined,
-                          hintText: '16 digit sesuai KTP',
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'NIK harus diisi';
-                            }
-                            if (value.length != 16) {
-                              return 'NIK harus terdiri dari 16 digit';
-                            }
-                            return null;
-                          },
+                        ResponsiveTwoColumn(
+                          children: [
+                            CustomTextField(
+                              controller: _nameController,
+                              labelText: 'Nama',
+                              prefixIcon: Icons.badge_outlined,
+                              validator: (value) =>
+                                  value!.isEmpty ? 'Nama harus diisi' : null,
+                            ),
+                            CustomTextField(
+                              controller: _nikController,
+                              labelText: 'NIK',
+                              prefixIcon: Icons.credit_card_outlined,
+                              hintText: '16 digit sesuai KTP',
+                              keyboardType: TextInputType.number,
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'NIK harus diisi';
+                                }
+                                if (value.length != 16) {
+                                  return 'NIK harus terdiri dari 16 digit';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
                         ),
                         CustomTextField(
                           controller: _addressController,
@@ -453,24 +484,28 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                           prefixIcon: Icons.home_outlined,
                           maxLines: 3,
                         ),
-                        CustomTextField(
-                          controller: _occupationController,
-                          labelText: 'Pekerjaan',
-                          prefixIcon: Icons.work_outline,
-                        ),
-                        GestureDetector(
-                          onTap: () => _selectDateOfBirth(context),
-                          child: AbsorbPointer(
-                            child: CustomTextField(
-                              controller: _dobController,
-                              labelText: 'Tanggal Lahir/Usia',
-                              prefixIcon: Icons.calendar_today_outlined,
-                              readOnly: true,
-                              validator: (value) => value!.isEmpty
-                                  ? 'Tanggal Lahir harus diisi'
-                                  : null,
+                        ResponsiveTwoColumn(
+                          children: [
+                            CustomTextField(
+                              controller: _occupationController,
+                              labelText: 'Pekerjaan',
+                              prefixIcon: Icons.work_outline,
                             ),
-                          ),
+                            GestureDetector(
+                              onTap: () => _selectDateOfBirth(context),
+                              child: AbsorbPointer(
+                                child: CustomTextField(
+                                  controller: _dobController,
+                                  labelText: 'Tanggal Lahir/Usia',
+                                  prefixIcon: Icons.calendar_today_outlined,
+                                  readOnly: true,
+                                  validator: (value) => value!.isEmpty
+                                      ? 'Tanggal Lahir harus diisi'
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -515,17 +550,21 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             ],
                           ),
                         ),
-                        CustomTextField(
-                          controller: _phoneNumberController,
-                          labelText: 'No. HP',
-                          prefixIcon: Icons.phone_outlined,
-                          keyboardType: TextInputType.phone,
-                        ),
-                        CustomTextField(
-                          controller: _emailController,
-                          labelText: 'Email',
-                          prefixIcon: Icons.email_outlined,
-                          keyboardType: TextInputType.emailAddress,
+                        ResponsiveTwoColumn(
+                          children: [
+                            CustomTextField(
+                              controller: _phoneNumberController,
+                              labelText: 'No. HP',
+                              prefixIcon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
+                            ),
+                            CustomTextField(
+                              controller: _emailController,
+                              labelText: 'Email',
+                              prefixIcon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -537,38 +576,43 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                     title: 'Pemeriksaan BB, TB, dan Tekanan Darah',
                     child: Column(
                       children: [
-                        CustomTextField(
-                          controller: _temperatureController,
-                          labelText: 'Suhu (°C)',
-                          prefixIcon: Icons.thermostat_outlined,
-                          keyboardType: TextInputType.number,
-                          validator: (value) =>
-                              value!.isEmpty ? 'Suhu harus diisi' : null,
-                        ),
-                        CustomTextField(
-                          controller: _bloodPressureController,
-                          labelText: 'Tekanan Darah (MmHg)',
-                          prefixIcon: Icons.favorite_outline,
-                          validator: (value) => value!.isEmpty
-                              ? 'Tekanan Darah harus diisi'
-                              : null,
-                        ),
-                        CustomTextField(
-                          controller: _weightController,
-                          labelText: 'Berat Badan (Kg)',
-                          prefixIcon: Icons.monitor_weight_outlined,
-                          keyboardType: TextInputType.number,
-                          validator: (value) =>
-                              value!.isEmpty ? 'Berat Badan harus diisi' : null,
-                        ),
-                        CustomTextField(
-                          controller: _heightController,
-                          labelText: 'Tinggi Badan (Cm)',
-                          prefixIcon: Icons.height_outlined,
-                          keyboardType: TextInputType.number,
-                          validator: (value) => value!.isEmpty
-                              ? 'Tinggi Badan harus diisi'
-                              : null,
+                        ResponsiveTwoColumn(
+                          children: [
+                            CustomTextField(
+                              controller: _temperatureController,
+                              labelText: 'Suhu (°C)',
+                              prefixIcon: Icons.thermostat_outlined,
+                              keyboardType: TextInputType.number,
+                              validator: (value) =>
+                                  value!.isEmpty ? 'Suhu harus diisi' : null,
+                            ),
+                            CustomTextField(
+                              controller: _bloodPressureController,
+                              labelText: 'Tekanan Darah (MmHg)',
+                              prefixIcon: Icons.favorite_outline,
+                              validator: (value) => value!.isEmpty
+                                  ? 'Tekanan Darah harus diisi'
+                                  : null,
+                            ),
+                            CustomTextField(
+                              controller: _weightController,
+                              labelText: 'Berat Badan (Kg)',
+                              prefixIcon: Icons.monitor_weight_outlined,
+                              keyboardType: TextInputType.number,
+                              validator: (value) => value!.isEmpty
+                                  ? 'Berat Badan harus diisi'
+                                  : null,
+                            ),
+                            CustomTextField(
+                              controller: _heightController,
+                              labelText: 'Tinggi Badan (Cm)',
+                              prefixIcon: Icons.height_outlined,
+                              keyboardType: TextInputType.number,
+                              validator: (value) => value!.isEmpty
+                                  ? 'Tinggi Badan harus diisi'
+                                  : null,
+                            ),
+                          ],
                         ),
                         ValueListenableBuilder<TextEditingValue>(
                           valueListenable: _weightController,
@@ -677,7 +721,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                       icon: Icons.group,
                       color: Colors.blue,
                       title: 'Pemeriksaan Kontak',
-                      child: Column(
+                      child: ResponsiveTwoColumn(
                         children: [
                           _modernCheckbox(
                               'Riwayat Kontak TBC', _contactHistoryTBC, (v) {
@@ -697,50 +741,60 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                       color: Colors.redAccent,
                       title: 'Faktor Risiko',
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _modernCheckbox(
-                              'Pernah terdiagnosa TBC', _diagnosedBeforeTBC,
-                              (v) {
-                            setState(() => _diagnosedBeforeTBC = v ?? false);
-                          }),
-                          _modernCheckbox('Pernah terdiagnosa TBC RO',
-                              _diagnosedBeforeTBCRO, (v) {
-                            setState(() => _diagnosedBeforeTBCRO = v ?? false);
-                          }),
-                          _modernCheckbox('Pernah berobat TBC', _everTreatedTBC,
-                              (v) {
-                            setState(() => _everTreatedTBC = v ?? false);
-                          }),
+                          ResponsiveTwoColumn(
+                            children: [
+                              _modernCheckbox(
+                                  'Pernah terdiagnosa TBC', _diagnosedBeforeTBC,
+                                  (v) {
+                                setState(
+                                    () => _diagnosedBeforeTBC = v ?? false);
+                              }),
+                              _modernCheckbox('Pernah terdiagnosa TBC RO',
+                                  _diagnosedBeforeTBCRO, (v) {
+                                setState(
+                                    () => _diagnosedBeforeTBCRO = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Pernah berobat TBC', _everTreatedTBC, (v) {
+                                setState(() => _everTreatedTBC = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Pernah berobat TBC tapi tidak tuntas',
+                                  _incompleteTBCtreatment, (v) {
+                                setState(
+                                    () => _incompleteTBCtreatment = v ?? false);
+                              }),
+                              _modernCheckbox('Malnutrisi', _malnutrition, (v) {
+                                setState(() => _malnutrition = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Merokok/Perokok Pasif', _smokerPassiveSmoker,
+                                  (v) {
+                                setState(
+                                    () => _smokerPassiveSmoker = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Riwayat DM/Kencing Manis', _diabetesHistory,
+                                  (v) {
+                                setState(() => _diabetesHistory = v ?? false);
+                              }),
+                              _modernCheckbox('Lansia > 60 tahun', _elderly,
+                                  (v) {
+                                setState(() => _elderly = v ?? false);
+                              }),
+                              _modernCheckbox('Ibu Hamil*', _pregnantWoman,
+                                  (v) {
+                                setState(() => _pregnantWoman = v ?? false);
+                              }),
+                            ],
+                          ),
                           if (_everTreatedTBC)
                             CustomTextField(
                               controller: _treatedTBCMedicineNameController,
-                              labelText: 'Nama Obat',
+                              labelText: 'Nama Obat TBC yang Pernah Dikonsumsi',
                             ),
-                          _modernCheckbox(
-                              'Pernah berobat TBC tapi tidak tuntas',
-                              _incompleteTBCtreatment, (v) {
-                            setState(
-                                () => _incompleteTBCtreatment = v ?? false);
-                          }),
-                          _modernCheckbox('Malnutrisi', _malnutrition, (v) {
-                            setState(() => _malnutrition = v ?? false);
-                          }),
-                          _modernCheckbox(
-                              'Merokok/Perokok Pasif', _smokerPassiveSmoker,
-                              (v) {
-                            setState(() => _smokerPassiveSmoker = v ?? false);
-                          }),
-                          _modernCheckbox(
-                              'Riwayat DM/Kencing Manis', _diabetesHistory,
-                              (v) {
-                            setState(() => _diabetesHistory = v ?? false);
-                          }),
-                          _modernCheckbox('Lansia > 60 tahun', _elderly, (v) {
-                            setState(() => _elderly = v ?? false);
-                          }),
-                          _modernCheckbox('Ibu Hamil*', _pregnantWoman, (v) {
-                            setState(() => _pregnantWoman = v ?? false);
-                          }),
                           const Padding(
                             padding: EdgeInsets.only(left: 8.0, bottom: 8.0),
                             child: Text(
@@ -770,34 +824,38 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                           const SizedBox(height: 10),
                           const Text('Gejala Tambahan',
                               style: TextStyle(fontWeight: FontWeight.w600)),
-                          _modernCheckbox(
-                              'BB turun tanpa penyebab jelas/BB tidak naik/nafsu makan turun',
-                              _weightLoss, (v) {
-                            setState(() => _weightLoss = v ?? false);
-                          }),
-                          _modernCheckbox(
-                              'Demam yang tidak diketahui penyebabnya',
-                              _unexplainedFever, (v) {
-                            setState(() => _unexplainedFever = v ?? false);
-                          }),
-                          _modernCheckbox('Badan lemas/lesu', _bodyWeakness,
-                              (v) {
-                            setState(() => _bodyWeakness = v ?? false);
-                          }),
-                          _modernCheckbox(
-                              'Berkeringat malam hari tanpa kegiatan',
-                              _nightSweats, (v) {
-                            setState(() => _nightSweats = v ?? false);
-                          }),
-                          _modernCheckbox('Sesak napas tanpa nyeri dada',
-                              _shortnessOfBreath, (v) {
-                            setState(() => _shortnessOfBreath = v ?? false);
-                          }),
-                          _modernCheckbox(
-                              'Ada pembesaran getah bening di leher atau diketiak',
-                              _swollenLymphNodes, (v) {
-                            setState(() => _swollenLymphNodes = v ?? false);
-                          }),
+                          ResponsiveTwoColumn(
+                            children: [
+                              _modernCheckbox(
+                                  'BB turun tanpa penyebab jelas/BB tidak naik/nafsu makan turun',
+                                  _weightLoss, (v) {
+                                setState(() => _weightLoss = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Demam yang tidak diketahui penyebabnya',
+                                  _unexplainedFever, (v) {
+                                setState(() => _unexplainedFever = v ?? false);
+                              }),
+                              _modernCheckbox('Badan lemas/lesu', _bodyWeakness,
+                                  (v) {
+                                setState(() => _bodyWeakness = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Berkeringat malam hari tanpa kegiatan',
+                                  _nightSweats, (v) {
+                                setState(() => _nightSweats = v ?? false);
+                              }),
+                              _modernCheckbox('Sesak napas tanpa nyeri dada',
+                                  _shortnessOfBreath, (v) {
+                                setState(() => _shortnessOfBreath = v ?? false);
+                              }),
+                              _modernCheckbox(
+                                  'Ada pembesaran getah bening di leher atau diketiak',
+                                  _swollenLymphNodes, (v) {
+                                setState(() => _swollenLymphNodes = v ?? false);
+                              }),
+                            ],
+                          ),
                           CustomTextField(
                             controller: _otherSymptomsController,
                             labelText: 'Lainnya (sebutkan)',
@@ -810,8 +868,9 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                       icon: Icons.child_care,
                       color: Colors.blue,
                       title: 'Pemeriksaan Kontak TB Anak',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: ResponsiveTwoColumn(
+                        spacing: 16,
+                        runSpacing: 12,
                         children: [
                           _modernDropdown<int>(
                             label: 'Kontak TB',
@@ -829,24 +888,30 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             onChanged: (val) =>
                                 setState(() => _kontakTbValue = val),
                           ),
-                          const SizedBox(height: 12),
-                          _modernDropdown<int>(
+                          _modernDropdown<String>(
                             label: 'Uji Tuberkulin',
-                            value: _ujiTuberkulinValue,
+                            value: _ujiTuberkulinKey,
                             items: const [
                               DropdownMenuItem(
-                                  value: 0, child: Text('Negatif')),
+                                  value: 'negatif', child: Text('Negatif')),
                               DropdownMenuItem(
-                                  value: 3, child: Text('Belum Diuji')),
+                                  value: 'belum_diuji',
+                                  child: Text('Belum Diuji')),
                               DropdownMenuItem(
-                                  value: 3,
+                                  value: 'positif',
                                   child: Text(
                                       'Positif >= 10 mm atau >= 5 mm pada imunokompromais')),
                             ],
-                            onChanged: (val) =>
-                                setState(() => _ujiTuberkulinValue = val),
+                            onChanged: (val) => setState(() {
+                              _ujiTuberkulinKey = val;
+                              _ujiTuberkulinValue = switch (val) {
+                                'negatif' => 0,
+                                'belum_diuji' => 3,
+                                'positif' => 3,
+                                _ => null,
+                              };
+                            }),
                           ),
-                          const SizedBox(height: 12),
                           _modernDropdown<int>(
                             label: 'Berat Badan/Keadaan Gizi',
                             value: _giziValue,
@@ -863,7 +928,6 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             onChanged: (val) =>
                                 setState(() => _giziValue = val),
                           ),
-                          const SizedBox(height: 12),
                           _modernDropdown<int>(
                             label: 'Demam yang tidak diketahui penyebabnya',
                             value: _demamValue,
@@ -876,7 +940,6 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             onChanged: (val) =>
                                 setState(() => _demamValue = val),
                           ),
-                          const SizedBox(height: 12),
                           _modernDropdown<int>(
                             label: 'Batuk kronik',
                             value: _batukKronikValue,
@@ -889,7 +952,6 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             onChanged: (val) =>
                                 setState(() => _batukKronikValue = val),
                           ),
-                          const SizedBox(height: 12),
                           _modernDropdown<int>(
                             label:
                                 'Pembesaran Kelenjar Getah limfe kolli, aksilla, atau inguinalis',
@@ -905,23 +967,30 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                             onChanged: (val) =>
                                 setState(() => _pembesaranKelenjarValue = val),
                           ),
-                          const SizedBox(height: 12),
-                          _modernDropdown<int>(
+                          _modernDropdown<String>(
                             label:
                                 'Pembengkakan tulang/sendi/panggul/lutut/falang',
-                            value: _pembengkakanValue,
+                            value: _pembengkakanKey,
                             items: const [
                               DropdownMenuItem(
-                                  value: 0, child: Text('Tidak Ada')),
+                                  value: 'tidak_ada', child: Text('Tidak Ada')),
                               DropdownMenuItem(
-                                  value: 1, child: Text('Sulit dinilai')),
+                                  value: 'sulit_dinilai',
+                                  child: Text('Sulit dinilai')),
                               DropdownMenuItem(
-                                  value: 1, child: Text('Ada pembengkakan')),
+                                  value: 'ada',
+                                  child: Text('Ada pembengkakan')),
                             ],
-                            onChanged: (val) =>
-                                setState(() => _pembengkakanValue = val),
+                            onChanged: (val) => setState(() {
+                              _pembengkakanKey = val;
+                              _pembengkakanValue = switch (val) {
+                                'tidak_ada' => 0,
+                                'sulit_dinilai' => 1,
+                                'ada' => 1,
+                                _ => null,
+                              };
+                            }),
                           ),
-                          const SizedBox(height: 12),
                           _modernDropdown<int>(
                             label: 'Foto toraks',
                             value: _fotoToraksValue,
@@ -1102,6 +1171,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
               ),
             ),
           ),
+          ),
         ),
       ),
     );
@@ -1129,8 +1199,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                   child: Icon(icon, color: color),
                 ),
                 const SizedBox(width: 12),
-                SizedBox(
-                  width: MediaQuery.of(context).size.width / 1.5,
+                Expanded(
                   child: Text(
                     title,
                     style: TextStyle(

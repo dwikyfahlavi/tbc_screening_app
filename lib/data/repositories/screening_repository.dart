@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:dartz/dartz.dart';
 import 'package:tbc_screening_app/core/error/failures.dart';
 import 'package:tbc_screening_app/data/datasources/screening_remote_datasource.dart';
@@ -11,11 +12,14 @@ class ScreeningRepository {
   Future<Either<Failure, Unit>> saveScreeningData(
       ScreeningModel screeningData) async {
     try {
-      // No conversion needed as ScreeningModel is now the primary object
       await remoteDataSource.saveScreeningData(screeningData);
       return const Right(unit);
     } on ServerFailure catch (e) {
       return Left(ServerFailure(message: e.message));
+    } on FirebaseException catch (e) {
+      return Left(ServerFailure(message: e.message ?? 'Firebase error'));
+    } catch (e) {
+      return Left(ServerFailure(message: e.toString()));
     }
   }
 }

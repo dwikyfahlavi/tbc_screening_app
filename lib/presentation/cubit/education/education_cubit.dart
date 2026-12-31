@@ -6,11 +6,15 @@ import 'package:tbc_screening_app/data/models/tb_info_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_state.dart';
 
 class EducationCubit extends Cubit<EducationState> {
-  FirebaseService firebaseService = FirebaseService(
-    firestore: FirebaseFirestore.instance,
-    auth: FirebaseAuth.instance,
-  );
-  EducationCubit() : super(EducationInitial());
+  final FirebaseService firebaseService;
+
+  EducationCubit({FirebaseService? firebaseService})
+      : firebaseService = firebaseService ??
+            FirebaseService(
+              firestore: FirebaseFirestore.instance,
+              auth: FirebaseAuth.instance,
+            ),
+        super(EducationInitial());
 
 // Fetches data from Firestore and populates the sectionData map
   Future<void> fetchTbInfo() async {

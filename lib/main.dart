@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -45,6 +47,18 @@ void main() async {
   runApp(const MyApp());
 }
 
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -68,11 +82,12 @@ class MyApp extends StatelessWidget {
             create: (context) => LoginCubit(_auth) // Pass Auth directly
             ),
         BlocProvider(
-            create: (context) => EducationCubit()
-              ..fetchTbInfo()), // Fetch TB info on initialization
+          create: (context) =>
+              EducationCubit(firebaseService: firebaseService)..fetchTbInfo(),
+        ),
         BlocProvider(
-            create: (context) => DashboardCubit()
-              ..initData()), // Fetch Dasboard on initialization
+          create: (context) => DashboardCubit(firebaseService: firebaseService),
+        ),
       ],
       child: MaterialApp(
         title: 'TBC Screening App',
@@ -169,6 +184,7 @@ class MyApp extends StatelessWidget {
           ),
         ),
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const AppScrollBehavior(),
         home: const SplashScreenPage(),
         routes: {
           '/login': (context) => const LoginPage(),
@@ -178,10 +194,22 @@ class MyApp extends StatelessWidget {
           '/education': (context) => const EducationPage(),
           '/settings': (context) => const SettingsPage(),
           '/register': (context) => const RegisterPage(),
-          '/detailScreening': (context) => DetailScreeningPersonPage(
-                screening: ModalRoute.of(context)!.settings.arguments
-                    as ScreeningModel,
-              ),
+        },
+        onGenerateRoute: (settings) {
+          if (settings.name == '/detailScreening') {
+            final args = settings.arguments;
+            if (args is ScreeningModel) {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => DetailScreeningPersonPage(screening: args),
+              );
+            }
+            return MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/home'),
+              builder: (_) => const HomePage(),
+            );
+          }
+          return null;
         },
       ),
     );

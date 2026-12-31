@@ -1,11 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -40,14 +43,15 @@ class _SettingsPageState extends State<SettingsPage> {
         .collection('users')
         .doc(user.uid)
         .get();
+    if (!context.mounted) return;
     final nameController =
         TextEditingController(text: doc.data()?['name'] ?? '');
     final email = user.email ?? '';
 
     showDialog(
       context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (context) => ResponsiveDialog(
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
@@ -109,6 +113,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           .collection('users')
                           .doc(user.uid)
                           .update({'name': newName});
+                      if (!context.mounted) return;
                       Navigator.of(context).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -141,10 +146,15 @@ class _SettingsPageState extends State<SettingsPage> {
         foregroundColor: Colors.black87,
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20.0),
-        children: <Widget>[
-          Card(
+      body: SingleChildScrollView(
+        padding: EdgeInsets.all(Responsive.horizontalPadding(context)),
+        child: ResponsiveContainer(
+          maxWidth: Responsive.settingsMaxWidth,
+          child: ResponsiveTwoColumn(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              Card(
             color: cardColor,
             elevation: 4,
             shape: RoundedRectangleBorder(borderRadius: borderRadius),
@@ -165,7 +175,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
           Card(
             color: cardColor,
             elevation: 4,
@@ -186,11 +195,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () async {
                   showDialog(
                     context: context,
-                    builder: (context) => Dialog(
+                    builder: (context) => ResponsiveDialog(
                       backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
+                      borderRadius: BorderRadius.circular(24),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 28.0, vertical: 32.0),
@@ -256,8 +263,13 @@ class _SettingsPageState extends State<SettingsPage> {
                               onTap: () {
                                 final url =
                                     Uri.parse('https://wa.me/6285155325399');
-                                launchUrl(url,
-                                    mode: LaunchMode.externalApplication);
+                                launchUrl(
+                                  url,
+                                  mode: kIsWeb
+                                      ? LaunchMode.platformDefault
+                                      : LaunchMode.externalApplication,
+                                  webOnlyWindowName: '_blank',
+                                );
                               },
                               child: Container(
                                 decoration: BoxDecoration(
@@ -335,8 +347,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
           ),
-          if (userModel?.role == 'admin') const SizedBox(height: 8),
-          if (userModel?.role == 'admin') const SizedBox(height: 8),
           if (userModel?.role == 'admin')
             Card(
               color: cardColor,
@@ -374,9 +384,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (!context.mounted) return;
                     showDialog(
                       context: context,
-                      builder: (context) => Dialog(
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                      builder: (context) => ResponsiveDialog(
+                        borderRadius: BorderRadius.circular(16),
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: SingleChildScrollView(
@@ -477,7 +486,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
-          if (userModel?.role == 'admin') const SizedBox(height: 8),
           if (userModel?.role == 'admin')
             Card(
               color: cardColor,
@@ -517,9 +525,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (!context.mounted) return;
                     showDialog(
                       context: context,
-                      builder: (context) => Dialog(
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
+                      builder: (context) => ResponsiveDialog(
+                        borderRadius: BorderRadius.circular(16),
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: SingleChildScrollView(
@@ -619,7 +626,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
-          if (userModel?.role == 'admin') const SizedBox(height: 8),
           if (userModel?.role == 'admin')
             Card(
               color: cardColor,
@@ -650,10 +656,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     await showDialog(
                       context: context,
                       builder: (context) => StatefulBuilder(
-                        builder: (context, setState) => Dialog(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                        builder: (context, setState) => ResponsiveDialog(
+                          borderRadius: BorderRadius.circular(16),
                           child: Padding(
                             padding: const EdgeInsets.all(24.0),
                             child: SingleChildScrollView(
@@ -817,6 +821,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                                   .text
                                                   .trim(),
                                             });
+                                            if (!context.mounted) return;
                                             Navigator.of(context).pop();
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
@@ -843,6 +848,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                                   answerController.text.trim(),
                                               'type': 'paragraph',
                                             });
+                                            if (!context.mounted) return;
                                             Navigator.of(context).pop();
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
@@ -868,7 +874,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ),
-          const SizedBox(height: 8),
           Card(
             color: cardColor,
             elevation: 4,
@@ -890,43 +895,65 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () {
                   showDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      title: const Text('Konfirmasi Logout'),
-                      content: const Text('Apakah Anda yakin ingin logout?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text(
-                            'Batal',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                    builder: (context) => ResponsiveDialog(
+                      maxWidth: 420,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Konfirmasi Logout',
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text('Apakah Anda yakin ingin logout?'),
+                            const SizedBox(height: 20),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: const Text(
+                                    'Batal',
+                                    style: TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                TextButton(
+                                  style: ButtonStyle(
+                                    backgroundColor:
+                                        WidgetStateProperty.all<Color>(
+                                            Colors.redAccent),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).pop();
+                                    FirebaseAuth.instance.signOut();
+                                    Navigator.of(context)
+                                        .pushReplacementNamed('/login');
+                                  },
+                                  child: const Text(
+                                    'Logout',
+                                    style: TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        TextButton(
-                          style: ButtonStyle(
-                            backgroundColor: WidgetStateProperty.all<Color>(
-                                Colors.redAccent),
-                          ),
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            FirebaseAuth.instance.signOut();
-                            Navigator.of(context)
-                                .pushReplacementNamed('/login');
-                          },
-                          child: const Text(
-                            'Logout',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 },
               ),
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

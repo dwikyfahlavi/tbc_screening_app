@@ -23,6 +23,15 @@ class LoginSuccess extends LoginState {
   List<Object> get props => [message];
 }
 
+// State indicating a successful user sign-out.
+class LoginSignedOut extends LoginState {
+  final String message;
+  const LoginSignedOut({this.message = 'Logged out successfully.'});
+
+  @override
+  List<Object> get props => [message];
+}
+
 // State indicating an error during login or registration.
 class LoginError extends LoginState {
   final String message; // Error message to display to the user

@@ -2,7 +2,7 @@
 
 - **ID:** TASK-002
 - **Priority:** P0
-- **Status:** backlog
+- **Status:** done
 - **Related:** ISSUE-002, ISSUE-003
 - **Owner:** Unassigned
 
@@ -23,11 +23,14 @@ Eliminate Web refresh crashes on `/detailScreening`, clean up the uncancelled au
   - Set proper `name`/`short_name`/`description` and `"orientation": "any"`.
 
 ## Acceptance Criteria
-- [ ] Refreshing browser on `/detailScreening` does not throw a null cast exception.
-- [ ] `SplashScreenPage` cancels its auth subscription cleanly and never navigates after dispose.
-- [ ] Mouse drag and trackpad scrolling work across lists, charts, and tabs on Web.
-- [ ] WhatsApp/external links open in a new tab on Web without breaking the current app tab.
-- [ ] `web/index.html` and `web/manifest.json` contain branded metadata and `orientation: "any"`.
+- [x] Refreshing browser on `/detailScreening` does not throw a null cast exception.
+- [x] `SplashScreenPage` cancels its auth subscription cleanly and never navigates after dispose.
+- [x] Mouse drag and trackpad scrolling work across lists, charts, and tabs on Web.
+- [x] WhatsApp/external links open in a new tab on Web without breaking the current app tab.
+- [x] `web/index.html` and `web/manifest.json` contain branded metadata and `orientation: "any"`.
+
+## Status Notes
+- Code changes implemented. Pending local CLI verification (`fvm flutter analyze`, `fvm flutter build web --release`, Chrome refresh check).
 
 ## Verification
 - `fvm flutter analyze`

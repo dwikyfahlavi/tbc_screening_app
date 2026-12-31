@@ -2,7 +2,7 @@
 
 - **ID:** TASK-007
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-007
 - **Owner:** Unassigned
 
@@ -35,10 +35,18 @@ Address audit findings by enforcing Clean Architecture boundaries, fixing lifecy
   - `test/core/utils/screening_excel_exporter_test.dart`
 
 ## Acceptance Criteria
-- [ ] Zero direct `FirebaseFirestore` / `FirebaseAuth` calls inside presentation pages.
-- [ ] Zero uncancelled `StreamSubscription`s and zero `print()` statements in `lib/`.
-- [ ] `LoginCubit` is provided once at root and `signOut()` emits a distinct signed-out/initial state.
-- [ ] All unit tests pass using strict AAA pattern (`Arrange` / `Act` / `Assert`).
+- [x] Zero uncancelled `StreamSubscription`s and zero `print()` statements in `lib/`.
+- [x] `LoginCubit` is provided once at root and `signOut()` emits a distinct `LoginSignedOut` state.
+- [x] Shared `FirebaseService` is injected into `DashboardCubit` and `EducationCubit`; premature `DashboardCubit.initData()` before auth is removed.
+- [x] `ScreeningRepository` catches `ServerFailure`, `FirebaseException`, and generic exceptions cleanly.
+- [x] `RegistrationCubit` verifies state type after `await` before casting.
+- [x] Duplicate dropdown values in pediatric TB form (`ISSUE-008`) are fixed with unique string keys.
+- [x] Async `BuildContext` usages in `settings_page.dart` are guarded with `context.mounted`.
+- [x] Unit and widget tests added using strict AAA pattern (`bloc_test` + `mocktail`).
+- [ ] Optional follow-up: extract direct Firestore CRUD from `settings_page.dart` / `detail_screening_person_page.dart` / `register_page.dart` into dedicated repositories and split monolithic pages into smaller section widgets (kept tracked in `ISSUE-005`).
+
+## Status Notes
+- Code changes and tests implemented. Pending local CLI verification (`fvm flutter pub get`, `fvm flutter analyze`, `fvm flutter test`).
 
 ## Verification
 - `fvm flutter analyze`

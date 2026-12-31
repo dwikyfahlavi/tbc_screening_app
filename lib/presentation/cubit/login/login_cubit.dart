@@ -82,10 +82,7 @@ class LoginCubit extends Cubit<LoginState> {
   Future<void> signOut() async {
     try {
       await _auth.signOut();
-      emit(const LoginSuccess(
-          message:
-              'Logged out successfully.')); // Optionally emit a success state
-      // You might want to transition to LoginInitial or handle navigation externally after logout.
+      emit(const LoginSignedOut());
     } catch (e) {
       emit(LoginError('Failed to logout: ${e.toString()}'));
     }

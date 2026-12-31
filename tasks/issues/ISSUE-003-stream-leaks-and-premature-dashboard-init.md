@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-003
 - **Priority:** P1
-- **Status:** issue
+- **Status:** resolved (pending local verification)
 - **Related:** TASK-002, TASK-007
 - **Discovered During:** Lifecycle & State Audit
 
@@ -15,4 +15,4 @@
 Memory leaks, duplicate navigation callbacks on auth state flips, and spurious error states on initial load.
 
 ## Remediation
-Cancel all `StreamSubscription`s in `dispose()` and only call `DashboardCubit.initData()` after authentication succeeds. Tracked in [TASK-002](../backlog/TASK-002-web-routing-and-config.md) and [TASK-007](../backlog/TASK-007-architecture-cleanup-and-tests.md).
+Cancel all `StreamSubscription`s in `dispose()` and only call `DashboardCubit.initData()` after authentication succeeds. Completed in [TASK-002](../done/TASK-002-web-routing-and-config.md) (`SplashScreenPage`) and [TASK-007](../done/TASK-007-architecture-cleanup-and-tests.md) (`screening_form_page.dart`, `main.dart`, `home_page.dart`). Pending local verification.

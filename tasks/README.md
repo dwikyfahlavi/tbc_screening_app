@@ -1,6 +1,6 @@
 # TBC Screening App — Task Board
 
-Central tracking board for Web readiness, responsive UI, Web-enhanced features, Shorebird code push, and audit findings.
+Central tracking board for Web readiness, responsive UI, Web-enhanced features, and audit findings.
 
 See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering rules and `.agents/skills/task-board-workflow/SKILL.md` for workflow conventions.
 
@@ -12,34 +12,45 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 - `reopen/` — Reopened tasks after regression or failed QA.
 - `issues/` — Audit findings, weaknesses, bugs, and architectural gaps.
 
+## Done Tasks
+
+| ID | Priority | Title | Related Issues |
+| --- | --- | --- | --- |
+| [TASK-001](done/TASK-001-web-file-exporter.md) | P0 | Cross-Platform File Exporter (Excel & CSV for Web + Mobile) | ISSUE-001 (resolved, pending local build) |
+| [TASK-002](done/TASK-002-web-routing-and-config.md) | P0 | Web-Safe Routing, Auth Stream Cleanup & Web Config | ISSUE-002 (resolved, pending local build), ISSUE-003 (partial) |
+| [TASK-003](done/TASK-003-responsive-design-system-and-nav.md) | P1 | Responsive Design System, Adaptive Nav Shell & Auth Screens | — |
+| [TASK-004](done/TASK-004-responsive-pages-form-detail-edu-settings.md) | P1 | Responsive Screening Form, Detail, Education & Settings Pages | ISSUE-008 (audit finding) |
+| [TASK-005](done/TASK-005-web-enhanced-dashboard.md) | P1 | Web-Enhanced Dashboard (Search, Filters, Table, Master-Detail, CSV/Print) | — |
+| [TASK-007](done/TASK-007-architecture-cleanup-and-tests.md) | P2 | Architecture Cleanup, Lifecycle Fixes & Automated Tests | ISSUE-003, ISSUE-004, ISSUE-005 (partial), ISSUE-007, ISSUE-008 |
+
 ## Backlog Tasks
 
 | ID | Priority | Title | Related Issues |
 | --- | --- | --- | --- |
-| [TASK-001](backlog/TASK-001-web-file-exporter.md) | P0 | Cross-Platform File Exporter (Excel & CSV for Web + Mobile) | ISSUE-001 |
-| [TASK-002](backlog/TASK-002-web-routing-and-config.md) | P0 | Web-Safe Routing, Auth Stream Cleanup & Web Config | ISSUE-002, ISSUE-003 |
-| [TASK-003](backlog/TASK-003-responsive-design-system-and-nav.md) | P1 | Responsive Design System, Adaptive Nav Shell & Auth Screens | — |
-| [TASK-004](backlog/TASK-004-responsive-pages-form-detail-edu-settings.md) | P1 | Responsive Screening Form, Detail, Education & Settings Pages | — |
-| [TASK-005](backlog/TASK-005-web-enhanced-dashboard.md) | P1 | Web-Enhanced Dashboard (Search, Filters, Table, Master-Detail, CSV/Print) | — |
-| [TASK-006](backlog/TASK-006-shorebird-code-push-setup.md) | P1 | Shorebird Code Push Setup for Android/iOS (FVM Flutter 3.24.5) | ISSUE-006 |
-| [TASK-007](backlog/TASK-007-architecture-cleanup-and-tests.md) | P2 | Architecture Cleanup, Lifecycle Fixes & Automated Tests | ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-007 |
+| [TASK-010](backlog/TASK-010-offline-draft-sync-hive.md) | P1 | Offline Draft & Sync Queue with Hive (Field Examiners) | — |
+| [TASK-008](backlog/TASK-008-admin-puskesmas-desa-comparison.md) | P2 | Admin Puskesmas & Desa Comparison Leaderboard | — |
+| [TASK-009](backlog/TASK-009-monthly-screening-trend-chart.md) | P2 | Monthly Screening Trend Chart (Time-Series) | — |
+| [TASK-011](backlog/TASK-011-pdf-referral-and-report-export.md) | P2 | Cross-Platform PDF Referral & Monthly Report Export | — |
+| [TASK-012](backlog/TASK-012-admin-cms-and-bulk-actions.md) | P2 | Admin Education CMS, Examiner Management & Bulk Actions | ISSUE-005 |
+| [TASK-013](backlog/TASK-013-web-deep-link-screening-urls.md) | P2 | Deep-Linkable Screening URLs on Web (`/screening/:id`) | ISSUE-002 |
+| [TASK-014](backlog/TASK-014-firebase-hosting-web-deploy.md) | P2 | Firebase Hosting Setup & CI/CD Pipeline for Web | — |
 
 ## Audit Issues
 
 | ID | Priority | Summary | Remediation Task |
 | --- | --- | --- | --- |
-| [ISSUE-001](issues/ISSUE-001-web-crash-dart-io-excel-export.md) | P0 | `dart:io`, `path_provider`, `open_file` in `dashboard_page.dart` break Web | TASK-001 |
-| [ISSUE-002](issues/ISSUE-002-web-routing-null-cast-detail-page.md) | P0 | Force-cast route arguments on `/detailScreening` crash on Web refresh | TASK-002 |
-| [ISSUE-003](issues/ISSUE-003-stream-leaks-and-premature-dashboard-init.md) | P1 | Uncancelled streams & premature `DashboardCubit.initData()` before auth | TASK-002, TASK-007 |
-| [ISSUE-004](issues/ISSUE-004-duplicate-login-cubit-and-logout-state-bug.md) | P1 | Duplicate `LoginCubit` in `login_page.dart` & `signOut()` emits `LoginSuccess` | TASK-007 |
-| [ISSUE-005](issues/ISSUE-005-clean-architecture-violations-and-monolithic-pages.md) | P2 | Direct Firebase in UI, monolithic pages, unsafe async context & casts, `print()` | TASK-007 |
-| [ISSUE-006](issues/ISSUE-006-shorebird-platform-scope-and-fvm-alignment.md) | P2 | Shorebird is Android/iOS only; requires FVM `3.24.5` pin & `shorebird.yaml` asset | TASK-006 |
-| [ISSUE-007](issues/ISSUE-007-missing-automated-tests.md) | P2 | Zero unit tests for Cubits/Repositories/Exporters | TASK-007 |
+| [ISSUE-001](issues/ISSUE-001-web-crash-dart-io-excel-export.md) | P0 | `dart:io`, `path_provider`, `open_file` in `dashboard_page.dart` break Web | TASK-001 (done — pending verify) |
+| [ISSUE-002](issues/ISSUE-002-web-routing-null-cast-detail-page.md) | P0 | Force-cast route arguments on `/detailScreening` crash on Web refresh | TASK-002 (done — pending verify) |
+| [ISSUE-003](issues/ISSUE-003-stream-leaks-and-premature-dashboard-init.md) | P1 | Uncancelled streams & premature `DashboardCubit.initData()` before auth | TASK-002, TASK-007 (done — pending verify) |
+| [ISSUE-004](issues/ISSUE-004-duplicate-login-cubit-and-logout-state-bug.md) | P1 | Duplicate `LoginCubit` in `login_page.dart` & `signOut()` emits `LoginSuccess` | TASK-007 (done — pending verify) |
+| [ISSUE-005](issues/ISSUE-005-clean-architecture-violations-and-monolithic-pages.md) | P2 | Direct Firebase in UI, monolithic pages, unsafe async context & casts, `print()` | TASK-007 (partially resolved) |
+| [ISSUE-007](issues/ISSUE-007-missing-automated-tests.md) | P2 | Zero unit tests for Cubits/Repositories/Exporters | TASK-007 (done — pending verify) |
+| [ISSUE-008](issues/ISSUE-008-duplicate-dropdown-values-anak-form.md) | P1 | Duplicate `DropdownMenuItem` values (`3` and `1`) in pediatric TB form crash selection | TASK-007 (done — pending verify) |
 
 ## Recommended Execution Order
 
-1. **Unblock Web:** `TASK-001` → `TASK-002`
-2. **Responsive Foundation:** `TASK-003` → `TASK-004`
-3. **Web Productivity Features:** `TASK-005`
-4. **Mobile OTA Code Push:** `TASK-006`
-5. **Hardening & Tests:** `TASK-007`
+1. ~~**Unblock Web:** `TASK-001` → `TASK-002`~~ *(Done — pending local verification)*
+2. ~~**Responsive Foundation:** `TASK-003` → `TASK-004`~~ *(Done — pending local verification)*
+3. ~~**Web Productivity Features:** `TASK-005`~~ *(Done — pending local verification)*
+4. ~~**Hardening & Tests:** `TASK-007`~~ *(Done — pending local verification)*
+5. **Next Enhancements:** `TASK-010` (offline Hive drafts) or `TASK-008`–`TASK-014` as prioritized.

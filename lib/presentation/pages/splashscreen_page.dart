@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -9,27 +11,35 @@ class SplashScreenPage extends StatefulWidget {
 }
 
 class _SplashScreenPageState extends State<SplashScreenPage> {
+  StreamSubscription<User?>? _authSubscription;
+
   @override
   void initState() {
     super.initState();
     _checkAuthState();
   }
 
-  void _checkAuthState() async {
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkAuthState() async {
     // Give a small delay for the splash screen to be visible
     await Future.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
 
-    // Listen to authentication state changes
-    FirebaseAuth.instance.authStateChanges().listen((User? user) {
-      if (mounted) {
-        // Ensure the widget is still in the tree before navigating
-        if (user == null) {
-          // User is not signed in, navigate to Login Page
-          Navigator.of(context).pushReplacementNamed('/login');
-        } else {
-          // User is signed in, navigate to Home Page
-          Navigator.of(context).pushReplacementNamed('/home');
-        }
+    // Listen to authentication state changes once and cancel after routing
+    _authSubscription =
+        FirebaseAuth.instance.authStateChanges().listen((User? user) {
+      if (!mounted) return;
+      _authSubscription?.cancel();
+      _authSubscription = null;
+      if (user == null) {
+        Navigator.of(context).pushReplacementNamed('/login');
+      } else {
+        Navigator.of(context).pushReplacementNamed('/home');
       }
     });
   }

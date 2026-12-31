@@ -1,12 +1,12 @@
 {
-    "name": "tbc_screening_app",
-    "short_name": "tbc_screening_app",
+    "name": "TBC Screening App",
+    "short_name": "TBC Screening",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F6F8FB",
+    "theme_color": "#2F6BFF",
+    "description": "Aplikasi Skrining dan Pemantauan TBC",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

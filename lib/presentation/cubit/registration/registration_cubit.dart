@@ -23,9 +23,6 @@ class RegistrationCubit extends Cubit<RegistrationState> {
     try {
       final querySnapshot =
           await firebaseService.getPublicCollection('puskesmas').get();
-      for (var i in querySnapshot.docs) {
-        print(i.data());
-      }
       final puskesmasList = querySnapshot.docs
           .map((doc) => PuskesmasModel.fromJson(doc.data()))
           .toList();
@@ -60,7 +57,8 @@ class RegistrationCubit extends Cubit<RegistrationState> {
           .map((doc) => DesaModel.fromJson(doc.data()))
           .toList();
 
-      final updatedState = state as RegistrationPuskesmasLoaded;
+      final updatedState = state;
+      if (updatedState is! RegistrationPuskesmasLoaded) return;
       emit(updatedState.copyWith(
         desaList: desaList,
         isLoadingDesa: false,

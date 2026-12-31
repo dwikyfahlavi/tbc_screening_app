@@ -1,30 +1,63 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:tbc_screening_app/main.dart';
+import 'package:tbc_screening_app/core/utils/responsive.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('ResponsiveContainer constrains content on desktop viewport',
+      (WidgetTester tester) async {
+    // Arrange
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Act
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ResponsiveContainer(
+            maxWidth: Responsive.formMaxWidth,
+            child: SizedBox(
+              key: Key('inner-child'),
+              width: double.infinity,
+              height: 100,
+            ),
+          ),
+        ),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Assert
+    final size = tester.getSize(find.byKey(const Key('inner-child')));
+    expect(size.width, lessThanOrEqualTo(Responsive.formMaxWidth));
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('ResponsiveTwoColumn stacks vertically on mobile viewport',
+      (WidgetTester tester) async {
+    // Arrange
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Act
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ResponsiveTwoColumn(
+            children: [
+              Text('Item A'),
+              Text('Item B'),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Assert
+    final aOffset = tester.getTopLeft(find.text('Item A'));
+    final bOffset = tester.getTopLeft(find.text('Item B'));
+    expect(bOffset.dy, greaterThan(aOffset.dy));
   });
 }

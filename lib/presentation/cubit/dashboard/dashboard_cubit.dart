@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
@@ -10,11 +11,15 @@ import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
 
 class DashboardCubit extends Cubit<DashboardState> {
-  FirebaseService firebaseService = FirebaseService(
-    firestore: FirebaseFirestore.instance,
-    auth: FirebaseAuth.instance,
-  );
-  DashboardCubit() : super(DashboardInitial());
+  final FirebaseService firebaseService;
+
+  DashboardCubit({FirebaseService? firebaseService})
+      : firebaseService = firebaseService ??
+            FirebaseService(
+              firestore: FirebaseFirestore.instance,
+              auth: FirebaseAuth.instance,
+            ),
+        super(DashboardInitial());
 
   UserModel? user;
 
@@ -30,6 +35,7 @@ class DashboardCubit extends Cubit<DashboardState> {
     if (currentUser == null) return; // Error already emitted.
 
     screeningData = await fetchScreeningData(currentUser);
+    screeningData.sort((a, b) => b.screeningDate.compareTo(a.screeningDate));
     if (currentUser.role == 'admin') {
       // Admin is not bound to a single desa/puskesmas.
       listDesaInfo = await fetchAllDesaInfo();
@@ -151,6 +157,151 @@ class DashboardCubit extends Cubit<DashboardState> {
     }
   }
 
+  /// Composes all active filters (Puskesmas, Desa, status, date range, search)
+  /// and applies the current sort configuration in one deterministic pass.
+  List<ScreeningModel> _applyFilters({
+    required List<ScreeningModel> source,
+    String? selectedPuskesmas,
+    String? selectedDesa,
+    required ScreeningStatusFilter statusFilter,
+    DateTimeRange? dateRange,
+    required String searchQuery,
+    required ScreeningSortColumn sortColumn,
+    required bool sortAscending,
+  }) {
+    final normalizedQuery = searchQuery.trim().toLowerCase();
+    final DateTime? rangeStart = dateRange == null
+        ? null
+        : DateTime(dateRange.start.year, dateRange.start.month,
+            dateRange.start.day, 0, 0, 0);
+    final DateTime? rangeEnd = dateRange == null
+        ? null
+        : DateTime(dateRange.end.year, dateRange.end.month, dateRange.end.day,
+            23, 59, 59, 999);
+
+    final filtered = source.where((s) {
+      if (selectedPuskesmas != null &&
+          selectedPuskesmas.isNotEmpty &&
+          s.puskesmas != selectedPuskesmas) {
+        return false;
+      }
+      if (selectedDesa != null &&
+          selectedDesa.isNotEmpty &&
+          s.desa != selectedDesa) {
+        return false;
+      }
+
+      switch (statusFilter) {
+        case ScreeningStatusFilter.all:
+          break;
+        case ScreeningStatusFilter.suspected:
+          if (!s.suspectedTBC) return false;
+          break;
+        case ScreeningStatusFilter.safe:
+          if (s.suspectedTBC) return false;
+          break;
+        case ScreeningStatusFilter.contactWithSymptoms:
+          if (!(_hasContact(s) && _hasSymptoms(s))) return false;
+          break;
+        case ScreeningStatusFilter.contactWithoutSymptoms:
+          if (!(_hasContact(s) && !_hasSymptoms(s))) return false;
+          break;
+      }
+
+      if (rangeStart != null && s.screeningDate.isBefore(rangeStart)) {
+        return false;
+      }
+      if (rangeEnd != null && s.screeningDate.isAfter(rangeEnd)) {
+        return false;
+      }
+
+      if (normalizedQuery.isNotEmpty) {
+        final matches = s.name.toLowerCase().contains(normalizedQuery) ||
+            s.nik.toLowerCase().contains(normalizedQuery) ||
+            s.examinerName.toLowerCase().contains(normalizedQuery) ||
+            s.desa.toLowerCase().contains(normalizedQuery) ||
+            (s.puskesmas ?? '').toLowerCase().contains(normalizedQuery);
+        if (!matches) return false;
+      }
+
+      return true;
+    }).toList();
+
+    filtered.sort((a, b) {
+      int cmp;
+      switch (sortColumn) {
+        case ScreeningSortColumn.name:
+          cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          break;
+        case ScreeningSortColumn.screeningDate:
+          cmp = a.screeningDate.compareTo(b.screeningDate);
+          break;
+        case ScreeningSortColumn.desa:
+          cmp = a.desa.toLowerCase().compareTo(b.desa.toLowerCase());
+          break;
+        case ScreeningSortColumn.status:
+          cmp = a.status.toLowerCase().compareTo(b.status.toLowerCase());
+          break;
+      }
+      return sortAscending ? cmp : -cmp;
+    });
+
+    return filtered;
+  }
+
+  void _emitFiltered(
+    DashboardSuccess currentState, {
+    String? selectedPuskesmas,
+    bool clearPuskesmas = false,
+    String? selectedDesa,
+    bool clearDesa = false,
+    List<DesaModel>? filteredDesaList,
+    String? searchQuery,
+    ScreeningStatusFilter? statusFilter,
+    DateTimeRange? dateRange,
+    bool clearDateRange = false,
+    ScreeningSortColumn? sortColumn,
+    bool? sortAscending,
+  }) {
+    final nextPuskesmas = clearPuskesmas
+        ? null
+        : (selectedPuskesmas ?? currentState.selectedPuskesmas);
+    final nextDesa =
+        clearDesa ? null : (selectedDesa ?? currentState.selectedDesa);
+    final nextQuery = searchQuery ?? currentState.searchQuery;
+    final nextStatus = statusFilter ?? currentState.statusFilter;
+    final nextRange =
+        clearDateRange ? null : (dateRange ?? currentState.dateRange);
+    final nextSortColumn = sortColumn ?? currentState.sortColumn;
+    final nextSortAscending = sortAscending ?? currentState.sortAscending;
+
+    final filteredScreenings = _applyFilters(
+      source: currentState.screeningData,
+      selectedPuskesmas: nextPuskesmas,
+      selectedDesa: nextDesa,
+      statusFilter: nextStatus,
+      dateRange: nextRange,
+      searchQuery: nextQuery,
+      sortColumn: nextSortColumn,
+      sortAscending: nextSortAscending,
+    );
+
+    emit(currentState.copyWith(
+      selectedPuskesmas: selectedPuskesmas,
+      clearPuskesmas: clearPuskesmas,
+      selectedDesa: selectedDesa,
+      clearDesa: clearDesa,
+      filteredDesaList: filteredDesaList,
+      filteredScreeningData: filteredScreenings,
+      searchQuery: nextQuery,
+      statusFilter: nextStatus,
+      dateRange: dateRange,
+      clearDateRange: clearDateRange,
+      sortColumn: nextSortColumn,
+      sortAscending: nextSortAscending,
+    ));
+  }
+
   /// Called when the admin selects a Puskesmas filter.
   /// Filters the screening data and updates the desa dropdown.
   void filterByPuskesmas(String? puskesmasName) {
@@ -158,78 +309,90 @@ class DashboardCubit extends Cubit<DashboardState> {
     if (currentState is! DashboardSuccess) return;
 
     if (puskesmasName == null || puskesmasName.isEmpty) {
-      // Reset filter — show all
-      emit(currentState.copyWith(
+      _emitFiltered(
+        currentState,
         clearPuskesmas: true,
         clearDesa: true,
         filteredDesaList: currentState.listDesaInfo ?? [],
-        filteredScreeningData: currentState.screeningData,
-      ));
+      );
       return;
     }
 
-    // Filter desa list by selected puskesmas
     final filteredDesa = (currentState.listDesaInfo ?? [])
         .where((d) => d.puskesmas == puskesmasName)
         .toList();
 
-    // Filter screenings by puskesmas
-    final filteredScreenings = currentState.screeningData
-        .where((s) => s.puskesmas == puskesmasName)
-        .toList();
-
-    emit(currentState.copyWith(
+    _emitFiltered(
+      currentState,
       selectedPuskesmas: puskesmasName,
       clearDesa: true,
       filteredDesaList: filteredDesa,
-      filteredScreeningData: filteredScreenings,
-    ));
+    );
   }
 
   /// Called when the admin selects a Desa filter (after Puskesmas is selected).
-  /// Further filters the screening data by the chosen Desa.
   void filterByDesa(String? desaName) {
     final currentState = state;
     if (currentState is! DashboardSuccess) return;
 
     if (desaName == null || desaName.isEmpty) {
-      // Reset desa filter, keep puskesmas filter
-      if (currentState.selectedPuskesmas != null) {
-        filterByPuskesmas(currentState.selectedPuskesmas);
-      }
+      _emitFiltered(currentState, clearDesa: true);
       return;
     }
 
-    // Start from puskesmas-filtered data if puskesmas is selected
-    List<ScreeningModel> baseScreenings;
-    if (currentState.selectedPuskesmas != null) {
-      baseScreenings = currentState.screeningData
-          .where((s) => s.puskesmas == currentState.selectedPuskesmas)
-          .toList();
-    } else {
-      baseScreenings = currentState.screeningData;
-    }
-
-    final filteredScreenings =
-        baseScreenings.where((s) => s.desa == desaName).toList();
-
-    emit(currentState.copyWith(
-      selectedDesa: desaName,
-      filteredScreeningData: filteredScreenings,
-    ));
+    _emitFiltered(currentState, selectedDesa: desaName);
   }
 
-  /// Resets all filters.
+  /// Updates the free-text search query (matches name, NIK, examiner, desa, PKM).
+  void searchScreenings(String query) {
+    final currentState = state;
+    if (currentState is! DashboardSuccess) return;
+    _emitFiltered(currentState, searchQuery: query);
+  }
+
+  /// Updates the quick status chip filter.
+  void filterByStatus(ScreeningStatusFilter filter) {
+    final currentState = state;
+    if (currentState is! DashboardSuccess) return;
+    _emitFiltered(currentState, statusFilter: filter);
+  }
+
+  /// Updates or clears the inclusive screening date range filter.
+  void filterByDateRange(DateTimeRange? range) {
+    final currentState = state;
+    if (currentState is! DashboardSuccess) return;
+    if (range == null) {
+      _emitFiltered(currentState, clearDateRange: true);
+    } else {
+      _emitFiltered(currentState, dateRange: range);
+    }
+  }
+
+  /// Updates sorting for the desktop data table and list.
+  void sortScreenings(ScreeningSortColumn column, bool ascending) {
+    final currentState = state;
+    if (currentState is! DashboardSuccess) return;
+    _emitFiltered(
+      currentState,
+      sortColumn: column,
+      sortAscending: ascending,
+    );
+  }
+
+  /// Resets all filters while keeping current sort order.
   void resetFilters() {
     final currentState = state;
     if (currentState is! DashboardSuccess) return;
 
-    emit(currentState.copyWith(
+    _emitFiltered(
+      currentState,
       clearPuskesmas: true,
       clearDesa: true,
       filteredDesaList: currentState.listDesaInfo ?? [],
-      filteredScreeningData: currentState.screeningData,
-    ));
+      searchQuery: '',
+      statusFilter: ScreeningStatusFilter.all,
+      clearDateRange: true,
+    );
   }
 
   /// Returns true if the screening has any TBC symptom recorded (adult symptoms).
@@ -260,7 +423,6 @@ class DashboardCubit extends Cubit<DashboardState> {
         notSuspected++;
       }
 
-      // Contact-based categorization
       if (_hasContact(screening)) {
         if (_hasSymptoms(screening)) {
           contactWithSymptoms++;

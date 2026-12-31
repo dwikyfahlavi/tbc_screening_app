@@ -12,7 +12,6 @@ These standards define the architecture, coding practices, cross-platform rules,
   - `fvm flutter test`
   - `fvm flutter build web --release`
   - `fvm flutter run -d chrome`
-- Keep `.fvmrc` and Shorebird's `--flutter-version=3.24.5` strictly aligned.
 
 ## 2. Architecture & State Management
 
@@ -71,17 +70,12 @@ Recommended `maxWidth` constraints:
 
 Never size text or widgets with raw `MediaQuery.of(context).size.width / N` ratios — use `Expanded`, `Flexible`, `LayoutBuilder`, or `ConstrainedBox`.
 
-## 6. Shorebird Code Push & Release Rules
+## 6. Build & Release Rules
 
-- **Platform Scope:** Shorebird OTA code push supports **Android and iOS only**. **Flutter Web** is deployed separately (e.g., Firebase Hosting) where users automatically receive new builds on reload.
-- **SDK Alignment:** Always pin the Flutter version to match `.fvmrc`:
-  - `shorebird release android --flutter-version=3.24.5`
-  - `shorebird patch android`
-- **Asset Registration:** `shorebird.yaml` must be listed under `flutter.assets` in `pubspec.yaml`.
-- **Patch vs Release Discipline:**
-  - **Patchable (`shorebird patch`):** Dart-only logic, UI, and BLoC fixes.
-  - **Requires New Release (`shorebird release`):** Adding/updating native plugins (`pubspec.yaml` dependencies with native code), changing `assets/`, changing Android/iOS native configs, updating Flutter/Dart SDK version, or modifying `AndroidManifest.xml` / `Info.plist`.
-- **Pre-Patch Gate:** Run `fvm flutter analyze` and `fvm flutter test` before every release or patch.
+- **Pre-Release Gate:** Run `make verify` (`fvm flutter analyze` + `fvm flutter test`) before every release build.
+- **Web Releases:** Build with `fvm flutter build web --release` (`make build-web`) and deploy to Firebase Hosting (`make deploy-web`). Users automatically pull the latest bundle on reload.
+- **Mobile Releases:** Build with `fvm flutter build apk --release` (`make build-apk`) or `fvm flutter build appbundle --release` (`make build-appbundle`).
+- **Versioning:** Bump `version: X.Y.Z+BUILD` in `pubspec.yaml` before shipping each new release.
 
 ## 7. Testing Standards
 

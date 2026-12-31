@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-004
 - **Priority:** P1
-- **Status:** issue
+- **Status:** resolved (pending local verification)
 - **Related:** TASK-007
 - **Discovered During:** BLoC State Management Audit
 
@@ -15,4 +15,4 @@
 Any listener on the root `LoginCubit` never observes login events from `LoginPage`, and listeners reacting to `LoginSuccess` (such as navigating to `/home`) can misfire on logout.
 
 ## Remediation
-Remove the shadowed `BlocProvider` in `login_page.dart` and emit a dedicated `LoginSignedOut` (or `LoginInitial`) state on `signOut()`. Tracked in [TASK-007](../backlog/TASK-007-architecture-cleanup-and-tests.md).
+Removed the shadowed `BlocProvider` in `login_page.dart` and emit `LoginSignedOut` on `signOut()`, completed in [TASK-007](../done/TASK-007-architecture-cleanup-and-tests.md). Pending local verification (`login_cubit_test.dart`).

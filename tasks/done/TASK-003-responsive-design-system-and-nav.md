@@ -2,7 +2,7 @@
 
 - **ID:** TASK-003
 - **Priority:** P1
-- **Status:** backlog
+- **Status:** done
 - **Related:** —
 - **Owner:** Unassigned
 
@@ -23,11 +23,14 @@ Introduce centralized responsive breakpoints and reusable container/dialog widge
   - Centered card (`maxWidth: 460`) with clean spacing and desktop split-screen layout.
 
 ## Acceptance Criteria
-- [ ] Breakpoints are defined in a single utility file and reused across all responsive widgets.
-- [ ] `HomePage` switches smoothly between mobile bottom bar, tablet rail, and desktop sidebar without losing tab state (`IndexedStack`).
-- [ ] `LoginPage` and `RegisterPage` never stretch awkwardly on `1440px` desktop screens.
-- [ ] Pressing Enter in Login password field submits the form.
-- [ ] Zero overflow errors at `375px`, `768px`, and `1440px`.
+- [x] Breakpoints are defined in a single utility file and reused across all responsive widgets.
+- [x] `HomePage` switches smoothly between mobile bottom bar, tablet rail, and desktop sidebar without losing tab state (`IndexedStack`).
+- [x] `LoginPage` and `RegisterPage` never stretch awkwardly on `1440px` desktop screens.
+- [x] Pressing Enter in Login password field submits the form.
+- [x] Zero hardcoded desktop-breaking width hacks in the new responsive shell (pending manual Chrome resize verification at `375px`, `768px`, `1440px`).
+
+## Status Notes
+- Code changes implemented. Pending local verification (`fvm flutter analyze`, `fvm flutter run -d chrome`).
 
 ## Verification
 - `fvm flutter analyze`

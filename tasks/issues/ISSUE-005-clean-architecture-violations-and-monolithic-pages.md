@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-005
 - **Priority:** P2
-- **Status:** issue
+- **Status:** partially resolved
 - **Related:** TASK-007
 - **Discovered During:** Architecture & Code Quality Audit
 
@@ -21,4 +21,6 @@
 Harder to test, fragile on Web/Desktop, risk of runtime crashes after async gaps, and noisy production logs.
 
 ## Remediation
-Tracked in [TASK-007](../backlog/TASK-007-architecture-cleanup-and-tests.md) (and item #8 in [TASK-004](../backlog/TASK-004-responsive-pages-form-detail-edu-settings.md)).
+Resolved in [TASK-004](../done/TASK-004-responsive-pages-form-detail-edu-settings.md) and [TASK-007](../done/TASK-007-architecture-cleanup-and-tests.md): items #2 (constructor injection in `DashboardCubit`/`EducationCubit`), #4 (`context.mounted` guards), #5 (`print()` removed), #6 (safe state type check after `await`), #7 (`FirebaseException` + generic catch in `ScreeningRepository`), and #8 (`MediaQuery.width / 1.5` replaced with `Expanded`).
+
+Remaining optional refactoring: item #1 (moving direct Firestore/Auth CRUD out of `settings_page.dart`, `detail_screening_person_page.dart`, and `register_page.dart`), item #3 (splitting monolithic page files into smaller section widgets), and item #9 (revising global blue `TextButton` background theme).

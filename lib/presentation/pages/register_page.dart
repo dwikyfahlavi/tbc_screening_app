@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/presentation/cubit/registration/registration_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/registration/registration_state.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -121,23 +122,24 @@ class _RegisterPageState extends State<RegisterPage> {
       value: _registrationCubit,
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F8FB),
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.blueGrey.withOpacity(0.08),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Form(
+        body: ResponsiveAuthShell(
+          heroTitle: 'Daftar Akun Pemeriksa',
+          heroSubtitle:
+              'Bergabung bersama tim Puskesmas untuk mencatat dan memantau skrining TBC secara cepat.',
+          formCard: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.blueGrey.withOpacity(0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Form(
                 key: _formKey,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -372,7 +374,6 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );

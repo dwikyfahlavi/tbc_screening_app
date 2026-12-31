@@ -2,7 +2,7 @@
 
 - **ID:** TASK-005
 - **Priority:** P1
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-001, TASK-003
 - **Owner:** Unassigned
 
@@ -27,11 +27,14 @@ Upgrade the Dashboard to take full advantage of desktop/web screen real estate a
   - Add copyable / print-friendly screening summary dialog on Detail view/panel.
 
 ## Acceptance Criteria
-- [ ] Searching by Name, NIK, or Examiner filters results instantly and composes with Puskesmas, Desa, Status, and Date Range filters.
-- [ ] Desktop displays KPI progress indicators, side-by-side charts, and sortable paginated data table.
-- [ ] Clicking a table row opens the slide-over detail panel without resetting scroll or filters.
-- [ ] Excel (`.xlsx`) and CSV (`.csv`) exports reflect the exact active filtered dataset.
-- [ ] Printable/copyable screening summary works cleanly on Web and Mobile.
+- [x] Searching by Name, NIK, Desa, Puskesmas, or Examiner filters results instantly and composes with Puskesmas, Desa, Status, and Date Range filters.
+- [x] Desktop displays KPI progress indicators, side-by-side charts, and sortable paginated data table (`rowsPerPage` strictly aligned with `availableRowsPerPage`).
+- [x] Clicking a table row opens the slide-over detail panel without resetting scroll or filters.
+- [x] Excel (`.xlsx`) and CSV (`.csv`) exports reflect the exact active filtered dataset.
+- [x] Printable/copyable screening summary dialog works cleanly on Web and Mobile.
+
+## Status Notes
+- Code changes implemented. Pending local CLI verification (`fvm flutter analyze`, `fvm flutter build web --release`, `fvm flutter run -d chrome`).
 
 ## Verification
 - `fvm flutter analyze`

@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-001
 - **Priority:** P0
-- **Status:** issue
+- **Status:** resolved (pending local verification)
 - **Related:** TASK-001
 - **Discovered During:** Initial Web Readiness Audit
 
@@ -14,4 +14,4 @@
 Flutter Web compilation/runtime fails because `dart:io` file system APIs are unsupported in browsers.
 
 ## Remediation
-Move Excel/CSV generation into a pure-Dart helper and isolate saving behind conditional imports (`lib/core/utils/file_exporter/`), tracked in [TASK-001](../backlog/TASK-001-web-file-exporter.md).
+Move Excel/CSV generation into a pure-Dart helper and isolate saving behind conditional imports (`lib/core/utils/file_exporter/`), completed in [TASK-001](../done/TASK-001-web-file-exporter.md). Pending local `fvm flutter build web --release` verification.

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_state.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class EducationPage extends StatefulWidget {
   const EducationPage({super.key});
@@ -89,56 +91,81 @@ class _EducationTabContent extends StatelessWidget {
           if (filteredSections.isEmpty) {
             return const Center(child: Text('No information available.'));
           }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            itemCount: filteredSections.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 24),
-            itemBuilder: (context, index) {
-              final section = filteredSections[index];
-              return _buildSection(
-                number: '${index + 1}',
-                title: section.title,
-                content: section.content is List
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: (section.content as List)
-                            .map<Widget>((item) => Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 4),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Padding(
-                                        padding: EdgeInsets.only(top: 6),
-                                        child: Icon(Icons.circle,
-                                            color: Colors.blueAccent, size: 8),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          item.toString(),
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            color: Colors.black87,
-                                            height: 1.5,
-                                          ),
+
+          final cards = List<Widget>.generate(filteredSections.length, (index) {
+            final section = filteredSections[index];
+            return _buildSection(
+              number: '${index + 1}',
+              title: section.title,
+              content: section.content is List
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: (section.content as List)
+                          .map<Widget>((item) => Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 6),
+                                      child: Icon(Icons.circle,
+                                          color: Colors.blueAccent, size: 8),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        item.toString(),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          color: Colors.black87,
+                                          height: 1.5,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                ))
-                            .toList(),
-                      )
-                    : Text(
-                        section.content.toString(),
-                        style: const TextStyle(
-                            fontSize: 15, color: Colors.black87, height: 1.5),
-                      ),
-                imageUrl: section.imageUrl,
-                isImageLeft: index % 2 == 0,
-              );
-            },
+                                    ),
+                                  ],
+                                ),
+                              ))
+                          .toList(),
+                    )
+                  : Text(
+                      section.content.toString(),
+                      style: const TextStyle(
+                          fontSize: 15, color: Colors.black87, height: 1.5),
+                    ),
+              imageUrl: section.imageUrl,
+              isImageLeft: index % 2 == 0,
+            );
+          });
+
+          if (context.isDesktop) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              child: ResponsiveContainer(
+                maxWidth: Responsive.dashboardMaxWidth,
+                child: ResponsiveTwoColumn(
+                  spacing: 20,
+                  runSpacing: 20,
+                  children: cards,
+                ),
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: ResponsiveContainer(
+              maxWidth: Responsive.formMaxWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < cards.length; i++) ...[
+                    cards[i],
+                    if (i < cards.length - 1) const SizedBox(height: 20),
+                  ],
+                ],
+              ),
+            ),
           );
         } else if (state is EducationError) {
           return Center(
@@ -162,11 +189,46 @@ class _EducationTabContent extends StatelessWidget {
       case EducationTabType.basic:
         return tbInfo.where((e) => e.category == 'basic').toList();
       case EducationTabType.mythFact:
-        return Image.asset(
-          'assets/images/myth_fact.jpeg',
-          fit: BoxFit.cover,
-          width: double.infinity,
-          // height: 200,
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Material(
+                      elevation: 4,
+                      color: Colors.white,
+                      child: InteractiveViewer(
+                        minScale: 0.8,
+                        maxScale: 4.0,
+                        child: Image.asset(
+                          'assets/images/myth_fact.jpeg',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.zoom_in_rounded,
+                          size: 16, color: Colors.blueGrey),
+                      SizedBox(width: 6),
+                      Text(
+                        'Gunakan pinch atau scroll untuk memperbesar gambar',
+                        style: TextStyle(fontSize: 12, color: Colors.blueGrey),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       case EducationTabType.faq:
         return tbInfo.where((e) => e.category == 'faq').toList();

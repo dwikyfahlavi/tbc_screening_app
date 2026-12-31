@@ -1,18 +1,18 @@
-import 'dart:io';
-
-import 'package:excel/excel.dart' hide Border;
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:tbc_screening_app/core/utils/responsive.dart';
+import 'package:tbc_screening_app/core/utils/screening_excel_exporter.dart';
+import 'package:tbc_screening_app/data/models/desa_model.dart';
+import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
+import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
-
-import '../../data/models/desa_model.dart';
-import '../../data/models/puskesmas_model.dart';
-import '../../data/models/screening_model.dart';
+import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_data_table.dart';
+import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_detail_drawer.dart';
+import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -22,13 +22,86 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  Map<String, int> statusCounts = {
-    'Suspected TBC': 0,
-    'Not Suspected TBC': 0,
-    'Contact With Symptoms': 0,
-    'Contact Without Symptoms': 0,
-  };
-  int totalScreened = 0;
+  final TextEditingController _searchController = TextEditingController();
+  static final DateFormat _shortDateFmt = DateFormat('dd MMM yy', 'id_ID');
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDateRange(
+    BuildContext context,
+    DateTimeRange? currentRange,
+  ) async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: currentRange,
+      builder: (ctx, child) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 620),
+            child: child,
+          ),
+        );
+      },
+    );
+    if (picked == null || !context.mounted) return;
+    context.read<DashboardCubit>().filterByDateRange(picked);
+  }
+
+  Future<void> _openFullDetail(
+    BuildContext context,
+    ScreeningModel screening,
+  ) async {
+    await Navigator.pushNamed(context, '/detailScreening',
+        arguments: screening);
+    if (!context.mounted) return;
+    context.read<DashboardCubit>().initData();
+  }
+
+  void _resetAllFilters(BuildContext context) {
+    _searchController.clear();
+    context.read<DashboardCubit>().resetFilters();
+  }
+
+  Future<void> _exportFile(
+    BuildContext context,
+    List<ScreeningModel> screenings, {
+    required bool asCsv,
+  }) async {
+    if (screenings.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada data skrining untuk diekspor.')),
+      );
+      return;
+    }
+
+    try {
+      final result = asCsv
+          ? await ScreeningExcelExporter.exportCsv(screenings)
+          : await ScreeningExcelExporter.exportExcel(screenings);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            kIsWeb
+                ? 'File $result berhasil diunduh'
+                : 'Data berhasil diekspor ke $result',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Terjadi kesalahan: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,9 +123,7 @@ class _DashboardPageState extends State<DashboardPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Color(0xFF222B45)),
-            onPressed: () {
-              context.read<DashboardCubit>().initData();
-            },
+            onPressed: () => context.read<DashboardCubit>().initData(),
             tooltip: 'Refresh',
           ),
         ],
@@ -107,20 +178,16 @@ class _DashboardPageState extends State<DashboardPage> {
 
           final user = state.user;
           final desa = state.desaInfo;
-
-          // Use the active (filtered) screenings from state
           final screenings = state.activeScreenings;
-
-          // Puskesmas + Desa filter lists for admin
+          final totalRawCount = state.screeningData.length;
           final listPuskesmas = state.listPuskesmas ?? [];
           final filteredDesaList =
               state.filteredDesaList ?? state.listDesaInfo ?? [];
 
-          // Update statusCounts and totalScreened based on filtered screenings
-          statusCounts = context
+          final statusCounts = context
               .read<DashboardCubit>()
               .getScreeningStatusCounts(screenings);
-          totalScreened = (statusCounts['Suspected TBC'] ?? 0) +
+          final totalScreened = (statusCounts['Suspected TBC'] ?? 0) +
               (statusCounts['Not Suspected TBC'] ?? 0);
 
           // Calculate Target Puskesmas and Target Desa
@@ -164,346 +231,251 @@ class _DashboardPageState extends State<DashboardPage> {
                   .fold<int>(0, (sum, d) => sum + (d.screeningTarget ?? 0));
             }
           } else {
-            final puskInfo = state.puskesmasInfo;
-            targetPuskesmas = puskInfo?.screeningTarget ?? 0;
+            targetPuskesmas = state.puskesmasInfo?.screeningTarget ?? 0;
             targetDesa = desa?.screeningTarget ?? 0;
           }
+
+          final horizontalPad = Responsive.horizontalPadding(context);
+
+          final barChartCard = _ModernSectionCard(
+            title: 'Statistik Skrining',
+            child: SizedBox(
+              height: 200,
+              child: _ContactBarChart(
+                kontakGejala: statusCounts['Contact With Symptoms'] ?? 0,
+                kontakTanpaGejala:
+                    statusCounts['Contact Without Symptoms'] ?? 0,
+              ),
+            ),
+          );
+
+          final pieChartCard = _ModernSectionCard(
+            title: 'Kontak & Gejala',
+            footer: const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _LegendDot(color: Colors.deepOrange, label: 'Dgn Gejala'),
+                  SizedBox(width: 16),
+                  _LegendDot(color: Colors.teal, label: 'Tanpa Gejala'),
+                ],
+              ),
+            ),
+            child: SizedBox(
+              height: 168,
+              child: Center(
+                child: _PercentagePie(
+                  primaryValue:
+                      (statusCounts['Contact With Symptoms'] ?? 0).toDouble(),
+                  secondaryValue:
+                      (statusCounts['Contact Without Symptoms'] ?? 0)
+                          .toDouble(),
+                  primaryColor: Colors.deepOrange,
+                  secondaryColor: Colors.teal,
+                  centerLabel: 'Gejala',
+                ),
+              ),
+            ),
+          );
 
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // Puskesmas + Desa cascading filter for admin
-                    if (user?.role == 'admin')
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 18.0),
-                        child: Card(
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Filter Data',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: Color(0xFF222B45),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                // Dropdown: Puskesmas
-                                DropdownButtonFormField<String>(
-                                  value: state.selectedPuskesmas,
-                                  isExpanded: true,
-                                  decoration: InputDecoration(
-                                    labelText: 'Puskesmas',
-                                    prefixIcon: const Icon(Icons.local_hospital,
-                                        color: Colors.blueAccent),
-                                    filled: true,
-                                    fillColor: Colors.blueGrey[50],
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                  ),
-                                  hint: const Text('Semua Puskesmas'),
-                                  items: [
-                                    const DropdownMenuItem<String>(
-                                      value: null,
-                                      child: Text('Semua Puskesmas'),
-                                    ),
-                                    ...listPuskesmas
-                                        .where((p) => p.name != null)
-                                        .map((p) => DropdownMenuItem<String>(
-                                              value: p.name,
-                                              child: Text(p.name!),
-                                            )),
-                                  ],
-                                  onChanged: (value) {
-                                    context
-                                        .read<DashboardCubit>()
-                                        .filterByPuskesmas(value);
-                                  },
-                                ),
-                                const SizedBox(height: 12),
-                                // Dropdown: Desa (depends on Puskesmas)
-                                DropdownButtonFormField<String>(
-                                  value: state.selectedDesa,
-                                  isExpanded: true,
-                                  decoration: InputDecoration(
-                                    labelText: 'Desa',
-                                    prefixIcon: const Icon(Icons.location_on,
-                                        color: Colors.blueAccent),
-                                    filled: true,
-                                    fillColor: Colors.blueGrey[50],
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                  ),
-                                  hint: const Text('Semua Desa'),
-                                  items: [
-                                    const DropdownMenuItem<String>(
-                                      value: null,
-                                      child: Text('Semua Desa'),
-                                    ),
-                                    ...filteredDesaList
-                                        .where((d) => d.name != null)
-                                        .map((d) => DropdownMenuItem<String>(
-                                              value: d.name,
-                                              child: Text(d.name!),
-                                            )),
-                                  ],
-                                  onChanged: state.selectedPuskesmas == null
-                                      ? null
-                                      : (value) {
-                                          context
-                                              .read<DashboardCubit>()
-                                              .filterByDesa(value);
-                                        },
-                                  disabledHint: const Text('Pilih Puskesmas'),
-                                ),
-                              ],
-                            ),
-                          ),
+                padding: EdgeInsets.fromLTRB(
+                    horizontalPad, 20, horizontalPad, 0),
+                sliver: SliverToBoxAdapter(
+                  child: ResponsiveContainer(
+                    maxWidth: Responsive.dashboardMaxWidth,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Search & Filter Toolbar
+                        _FilterToolbarCard(
+                          isAdmin: user?.role == 'admin',
+                          state: state,
+                          listPuskesmas: listPuskesmas,
+                          filteredDesaList: filteredDesaList,
+                          searchController: _searchController,
+                          shortDateFmt: _shortDateFmt,
+                          totalRawCount: totalRawCount,
+                          activeCount: screenings.length,
+                          onSearchChanged: (value) {
+                            context
+                                .read<DashboardCubit>()
+                                .searchScreenings(value);
+                          },
+                          onClearSearch: () {
+                            _searchController.clear();
+                            context
+                                .read<DashboardCubit>()
+                                .searchScreenings('');
+                          },
+                          onPickDateRange: () =>
+                              _pickDateRange(context, state.dateRange),
+                          onClearDateRange: () => context
+                              .read<DashboardCubit>()
+                              .filterByDateRange(null),
+                          onResetAll: () => _resetAllFilters(context),
                         ),
-                      ),
-                    // Modern Card for Stats
-                    Card(
-                      elevation: 4,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                        child: Column(
-                          children: [
-                            Text('INFORMASI SKRINING',
-                                style: TextStyle(
+                        const SizedBox(height: 16),
+                        // KPI Stats + Target Progress Bars
+                        Card(
+                          elevation: 4,
+                          margin: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'INFORMASI SKRINING',
+                                  style: TextStyle(
                                     letterSpacing: 3,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 14,
-                                    color: Colors.blueGrey.shade800)),
-                            const SizedBox(height: 14),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                _StatTile(
-                                  label: 'Target PKM',
-                                  value: targetPuskesmas.toString(),
-                                  icon: Icons.local_hospital,
-                                  color: Colors.indigo,
+                                    color: Colors.blueGrey.shade800,
+                                  ),
                                 ),
-                                _StatTile(
-                                  label: 'Target Desa',
-                                  value: targetDesa.toString(),
-                                  icon: Icons.flag,
-                                  color: Colors.orangeAccent,
-                                ),
-                                _StatTile(
-                                  label: 'Total',
-                                  value: totalScreened.toString(),
-                                  icon: Icons.people_alt_rounded,
-                                  color: Colors.blueAccent,
-                                ),
-                                _StatTile(
-                                  label: 'Suspek',
-                                  value:
-                                      statusCounts['Suspected TBC'].toString(),
-                                  icon: Icons.warning_amber_rounded,
-                                  color: Colors.redAccent,
-                                ),
-                                _StatTile(
-                                  label: 'Aman',
-                                  value: statusCounts['Not Suspected TBC']
-                                      .toString(),
-                                  icon: Icons.verified_rounded,
-                                  color: Colors.green,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Bar Chart
-                    _ModernSectionCard(
-                      title: 'Statistik Skrining',
-                      child: SizedBox(
-                        height: 200,
-                        child: Builder(
-                          builder: (context) {
-                            final kontakGejala =
-                                statusCounts['Contact With Symptoms']!;
-                            final kontakTanpaGejala =
-                                statusCounts['Contact Without Symptoms']!;
-                            final maxVal = [
-                              kontakGejala,
-                              kontakTanpaGejala,
-                            ].reduce((a, b) => a > b ? a : b);
-                            final maxY = (maxVal + 2).toDouble();
-
-                            const barLabels = [
-                              ('Kontak +\nGejala', Colors.deepOrange),
-                              ('Kontak −\nGejala', Colors.teal),
-                            ];
-                            final barValues = [
-                              kontakGejala,
-                              kontakTanpaGejala,
-                            ];
-
-                            BarChartGroupData makeGroup(int x) {
-                              final color = barLabels[x].$2;
-                              return BarChartGroupData(
-                                x: x,
-                                barRods: [
-                                  BarChartRodData(
-                                    toY: barValues[x].toDouble(),
-                                    color: color,
-                                    borderRadius: BorderRadius.circular(6),
-                                    width: 26,
-                                    backDrawRodData: BackgroundBarChartRodData(
-                                      show: true,
-                                      toY: maxY,
-                                      color: color.withOpacity(0.1),
-                                    ),
+                                const SizedBox(height: 16),
+                                context.isMobile
+                                    ? Wrap(
+                                        alignment: WrapAlignment.spaceEvenly,
+                                        spacing: 12,
+                                        runSpacing: 14,
+                                        children: [
+                                          _StatTile(
+                                            label: 'Target PKM',
+                                            value: targetPuskesmas.toString(),
+                                            icon: Icons.local_hospital,
+                                            color: Colors.indigo,
+                                          ),
+                                          _StatTile(
+                                            label: 'Target Desa',
+                                            value: targetDesa.toString(),
+                                            icon: Icons.flag,
+                                            color: Colors.orangeAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Total',
+                                            value: totalScreened.toString(),
+                                            icon: Icons.people_alt_rounded,
+                                            color: Colors.blueAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Suspek',
+                                            value: statusCounts['Suspected TBC']
+                                                .toString(),
+                                            icon: Icons.warning_amber_rounded,
+                                            color: Colors.redAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Aman',
+                                            value: statusCounts[
+                                                    'Not Suspected TBC']
+                                                .toString(),
+                                            icon: Icons.verified_rounded,
+                                            color: Colors.green,
+                                          ),
+                                        ],
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          _StatTile(
+                                            label: 'Target PKM',
+                                            value: targetPuskesmas.toString(),
+                                            icon: Icons.local_hospital,
+                                            color: Colors.indigo,
+                                          ),
+                                          _StatTile(
+                                            label: 'Target Desa',
+                                            value: targetDesa.toString(),
+                                            icon: Icons.flag,
+                                            color: Colors.orangeAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Total',
+                                            value: totalScreened.toString(),
+                                            icon: Icons.people_alt_rounded,
+                                            color: Colors.blueAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Suspek',
+                                            value: statusCounts['Suspected TBC']
+                                                .toString(),
+                                            icon: Icons.warning_amber_rounded,
+                                            color: Colors.redAccent,
+                                          ),
+                                          _StatTile(
+                                            label: 'Aman',
+                                            value: statusCounts[
+                                                    'Not Suspected TBC']
+                                                .toString(),
+                                            icon: Icons.verified_rounded,
+                                            color: Colors.green,
+                                          ),
+                                        ],
+                                      ),
+                                if (targetPuskesmas > 0 || targetDesa > 0) ...[
+                                  const SizedBox(height: 18),
+                                  const Divider(height: 1),
+                                  const SizedBox(height: 14),
+                                  ResponsiveTwoColumn(
+                                    spacing: 24,
+                                    runSpacing: 12,
+                                    children: [
+                                      if (targetPuskesmas > 0)
+                                        _TargetProgressBar(
+                                          label: 'Capaian Target Puskesmas',
+                                          current: totalScreened,
+                                          target: targetPuskesmas,
+                                          color: Colors.indigo,
+                                        ),
+                                      if (targetDesa > 0)
+                                        _TargetProgressBar(
+                                          label: 'Capaian Target Desa',
+                                          current: totalScreened,
+                                          target: targetDesa,
+                                          color: Colors.orangeAccent,
+                                        ),
+                                    ],
                                   ),
                                 ],
-                              );
-                            }
-
-                            return BarChart(
-                              BarChartData(
-                                alignment: BarChartAlignment.spaceAround,
-                                maxY: maxY,
-                                barTouchData: BarTouchData(
-                                  enabled: true,
-                                  touchTooltipData: BarTouchTooltipData(
-                                    getTooltipItem:
-                                        (group, groupIndex, rod, rodIndex) {
-                                      final label = barLabels[group.x]
-                                          .$1
-                                          .replaceAll('\n', ' ');
-                                      return BarTooltipItem(
-                                        '$label\n${rod.toY.toInt()} orang',
-                                        const TextStyle(
-                                          color: Colors.black87,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                titlesData: FlTitlesData(
-                                  leftTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 28,
-                                      getTitlesWidget: (value, meta) => Text(
-                                        value.toInt().toString(),
-                                        style: const TextStyle(
-                                            color: Colors.black54,
-                                            fontSize: 11),
-                                      ),
-                                    ),
-                                  ),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 34,
-                                      getTitlesWidget: (value, meta) {
-                                        final i = value.toInt();
-                                        if (i < 0 || i >= barLabels.length) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 4.0),
-                                          child: Text(
-                                            barLabels[i].$1,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                                color: barLabels[i].$2,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 10),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  topTitles: const AxisTitles(
-                                      sideTitles:
-                                          SideTitles(showTitles: false)),
-                                  rightTitles: const AxisTitles(
-                                      sideTitles:
-                                          SideTitles(showTitles: false)),
-                                ),
-                                borderData: FlBorderData(show: false),
-                                barGroups:
-                                    List.generate(barLabels.length, makeGroup),
-                                gridData: FlGridData(
-                                  show: true,
-                                  drawVerticalLine: false,
-                                  getDrawingHorizontalLine: (value) => FlLine(
-                                    color: Colors.grey.withOpacity(0.12),
-                                    strokeWidth: 1,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Pie Chart (Kontak & Gejala)
-                    _ModernSectionCard(
-                      title: 'Kontak & Gejala',
-                      footer: const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        const SizedBox(height: 16),
+                        // Side-by-side charts on Tablet/Desktop, stacked on Mobile
+                        if (context.isTabletOrDesktop)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: barChartCard),
+                              const SizedBox(width: 16),
+                              Expanded(flex: 5, child: pieChartCard),
+                            ],
+                          )
+                        else ...[
+                          barChartCard,
+                          const SizedBox(height: 16),
+                          pieChartCard,
+                        ],
+                        const SizedBox(height: 20),
+                        // List Header + Export Buttons
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 10,
                           children: [
-                            _LegendDot(
-                                color: Colors.deepOrange, label: 'Dgn Gejala'),
-                            SizedBox(width: 16),
-                            _LegendDot(
-                                color: Colors.teal, label: 'Tanpa Gejala'),
-                          ],
-                        ),
-                      ),
-                      child: _PercentagePie(
-                        primaryValue:
-                            statusCounts['Contact With Symptoms']!.toDouble(),
-                        secondaryValue:
-                            statusCounts['Contact Without Symptoms']!
-                                .toDouble(),
-                        primaryColor: Colors.deepOrange,
-                        secondaryColor: Colors.teal,
-                        centerLabel: 'Gejala',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // List Section
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4.0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
+                            Text(
                               'Daftar Orang yang Telah Diskrining',
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 2,
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -511,61 +483,134 @@ class _DashboardPageState extends State<DashboardPage> {
                                 letterSpacing: 0.2,
                               ),
                             ),
-                          ),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blueAccent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 3,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF2F6BFF),
+                                    side: const BorderSide(
+                                      color: Color(0xFF2F6BFF),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.table_chart_outlined,
+                                      size: 18),
+                                  label: const Text(
+                                    'Export CSV',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  onPressed: () => _exportFile(
+                                    context,
+                                    screenings,
+                                    asCsv: true,
+                                  ),
+                                ),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF2F6BFF),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    elevation: 2,
+                                  ),
+                                  icon: const Icon(Icons.download_rounded,
+                                      size: 18),
+                                  label: const Text(
+                                    'Export Excel',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  onPressed: () => _exportFile(
+                                    context,
+                                    screenings,
+                                    asCsv: false,
+                                  ),
+                                ),
+                              ],
                             ),
-                            icon: const Icon(Icons.download_rounded, size: 18),
-                            label: const Text(
-                              'Export Excel',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                                letterSpacing: 0.2,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onPressed: () async {
-                              final state =
-                                  context.read<DashboardCubit>().state;
-                              if (state is DashboardSuccess) {
-                                // Export only filtered screenings
-                                await _exportToExcel(
-                                    context, state.activeScreenings);
-                              }
-                            },
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                     ),
-
-                    const SizedBox(height: 12),
-                  ]),
+                  ),
                 ),
               ),
               if (screenings.isEmpty)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(20, 24, 20, 40),
-                    child: _EmptyScreeningState(),
+                    padding: EdgeInsets.fromLTRB(
+                        horizontalPad, 24, horizontalPad, 40),
+                    child: _EmptyScreeningState(
+                      hasActiveFilters: state.hasActiveFilters,
+                      onResetFilters: () => _resetAllFilters(context),
+                    ),
+                  ),
+                )
+              else if (context.isDesktop)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                      horizontalPad, 0, horizontalPad, 32),
+                  sliver: SliverToBoxAdapter(
+                    child: ResponsiveContainer(
+                      maxWidth: Responsive.dashboardMaxWidth,
+                      child: ScreeningDataTable(
+                        screenings: screenings,
+                        sortColumn: state.sortColumn,
+                        sortAscending: state.sortAscending,
+                        onSort: (column, ascending) {
+                          context
+                              .read<DashboardCubit>()
+                              .sortScreenings(column, ascending);
+                        },
+                        onSelect: (screening) {
+                          ScreeningDetailPanel.showAsDrawer(
+                            context,
+                            screening: screening,
+                            onOpenFullDetail: () =>
+                                _openFullDetail(context, screening),
+                          );
+                        },
+                        onOpenFullDetail: (screening) =>
+                            _openFullDetail(context, screening),
+                      ),
+                    ),
                   ),
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                  padding: EdgeInsets.fromLTRB(
+                      horizontalPad, 0, horizontalPad, 28),
                   sliver: SliverList.builder(
                     itemCount: screenings.length,
                     itemBuilder: (context, index) {
                       final screening = screenings[index];
-                      return _ModernScreeningCard(screening: screening);
+                      return ResponsiveContainer(
+                        maxWidth: Responsive.formMaxWidth,
+                        child: _ModernScreeningCard(
+                          screening: screening,
+                          onTap: () => _openFullDetail(context, screening),
+                          onShowSummary: () =>
+                              ScreeningDetailPanel.showPrintableSummaryDialog(
+                            context,
+                            screening,
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ),
@@ -575,173 +620,494 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
+}
 
-  Future<void> _exportToExcel(
-      BuildContext context, List<ScreeningModel> screenings) async {
-    // Group screenings by 'desa'
-    Map<String, List<ScreeningModel>> desaGroups = {};
-    for (var screening in screenings) {
-      final desaName = screening.desa;
-      desaGroups.putIfAbsent(desaName, () => []).add(screening);
-    }
+class _FilterToolbarCard extends StatelessWidget {
+  final bool isAdmin;
+  final DashboardSuccess state;
+  final List<PuskesmasModel> listPuskesmas;
+  final List<DesaModel> filteredDesaList;
+  final TextEditingController searchController;
+  final DateFormat shortDateFmt;
+  final int totalRawCount;
+  final int activeCount;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClearSearch;
+  final VoidCallback onPickDateRange;
+  final VoidCallback onClearDateRange;
+  final VoidCallback onResetAll;
 
-    // Create a new Excel document
-    var excel = Excel.createExcel();
-    // Remove the default 'Sheet1'
-    excel.delete(excel.getDefaultSheet()!);
+  const _FilterToolbarCard({
+    required this.isAdmin,
+    required this.state,
+    required this.listPuskesmas,
+    required this.filteredDesaList,
+    required this.searchController,
+    required this.shortDateFmt,
+    required this.totalRawCount,
+    required this.activeCount,
+    required this.onSearchChanged,
+    required this.onClearSearch,
+    required this.onPickDateRange,
+    required this.onClearDateRange,
+    required this.onResetAll,
+  });
 
-    // Header row
-    final headerRow = [
-      TextCellValue('Desa'),
-      TextCellValue('Nama'),
-      TextCellValue('NIK'),
-      TextCellValue('Alamat'),
-      TextCellValue('Pekerjaan'),
-      TextCellValue('Tanggal Lahir'),
-      TextCellValue('Jenis Kelamin'),
-      TextCellValue('No. Telepon'),
-      TextCellValue('Email'),
-      TextCellValue('Suhu Tubuh'),
-      TextCellValue('Tekanan Darah'),
-      TextCellValue('Berat Badan'),
-      TextCellValue('Tinggi Badan'),
-      TextCellValue('BMI'),
-      TextCellValue('Kategori BMI Laki-laki'),
-      TextCellValue('Kategori BMI Perempuan'),
-      TextCellValue('Riwayat Kontak TBC'),
-      TextCellValue('Riwayat Kontak TBC RO'),
-      TextCellValue('Pernah Didiagnosis TBC'),
-      TextCellValue('Pernah Didiagnosis TBC RO'),
-      TextCellValue('Pernah Diobati TBC'),
-      TextCellValue('Nama Obat TBC Pernah Diobati'),
-      TextCellValue('Pengobatan TBC Tidak Tuntas'),
-      TextCellValue('Malnutrisi'),
-      TextCellValue('Perokok/Perokok Pasif'),
-      TextCellValue('Riwayat Diabetes'),
-      TextCellValue('Lansia'),
-      TextCellValue('Ibu Hamil'),
-      TextCellValue('Batuk'),
-      TextCellValue('Penurunan Berat Badan'),
-      TextCellValue('Demam Tidak Jelas'),
-      TextCellValue('Lemas'),
-      TextCellValue('Berkeringat Malam'),
-      TextCellValue('Sesak Napas'),
-      TextCellValue('Pembesaran Kelenjar'),
-      TextCellValue('Gejala Lain'),
-      TextCellValue('Suspek TBC'),
-      TextCellValue('Tanggal Skrining'),
-      TextCellValue('ID Pemeriksa'),
-      TextCellValue('Nama Pemeriksa'),
-      TextCellValue('Email Pemeriksa'),
-      TextCellValue('Status'),
-      // Children-specific properties
-      TextCellValue('Tipe Peserta'),
-      TextCellValue('Nilai Kontak TB'),
-      TextCellValue('Nilai Uji Tuberkulin'),
-      TextCellValue('Nilai Gizi'),
-      TextCellValue('Nilai Demam'),
-      TextCellValue('Nilai Batuk Kronik'),
-      TextCellValue('Nilai Pembesaran Kelenjar'),
-      TextCellValue('Nilai Pembengkakan'),
-      TextCellValue('Nilai Foto Toraks'),
+  @override
+  Widget build(BuildContext context) {
+    final activeRange = state.dateRange;
+    final dateLabel = activeRange == null
+        ? 'Filter Tanggal'
+        : '${shortDateFmt.format(activeRange.start)} – ${shortDateFmt.format(activeRange.end)}';
+
+    final statusItems = const [
+      (ScreeningStatusFilter.all, 'Semua', Color(0xFF2F6BFF)),
+      (ScreeningStatusFilter.suspected, 'Suspek TBC', Colors.redAccent),
+      (ScreeningStatusFilter.safe, 'Aman', Colors.green),
+      (
+        ScreeningStatusFilter.contactWithSymptoms,
+        'Kontak + Gejala',
+        Colors.deepOrange
+      ),
+      (
+        ScreeningStatusFilter.contactWithoutSymptoms,
+        'Kontak − Gejala',
+        Colors.teal
+      ),
     ];
 
-    // For each desa, create a sheet and add data
-    desaGroups.forEach((desaName, desaScreenings) {
-      // Sheet name max 31 chars for Excel
-      final sheetName =
-          desaName.length > 31 ? desaName.substring(0, 31) : desaName;
-      final sheet = excel[sheetName];
-      sheet.appendRow(headerRow);
+    return Card(
+      elevation: 2,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header row
+            Row(
+              children: [
+                const Icon(Icons.filter_list_rounded,
+                    size: 20, color: Color(0xFF2F6BFF)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Pencarian & Filter Data',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: Color(0xFF222B45),
+                    ),
+                  ),
+                ),
+                if (state.hasActiveFilters)
+                  Text(
+                    'Menampilkan $activeCount dari $totalRawCount',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blueGrey.shade600,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Search box + Date Range button
+            if (context.isTabletOrDesktop)
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: _buildSearchField(),
+                  ),
+                  const SizedBox(width: 12),
+                  _buildDateRangeButton(dateLabel, activeRange != null),
+                ],
+              )
+            else ...[
+              _buildSearchField(),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _buildDateRangeButton(dateLabel, activeRange != null),
+              ),
+            ],
+            // Admin cascading Puskesmas / Desa dropdowns
+            if (isAdmin) ...[
+              const SizedBox(height: 12),
+              ResponsiveTwoColumn(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: state.selectedPuskesmas,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Puskesmas',
+                      prefixIcon: const Icon(Icons.local_hospital,
+                          color: Colors.blueAccent),
+                      filled: true,
+                      fillColor: Colors.blueGrey[50],
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    hint: const Text('Semua Puskesmas'),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Semua Puskesmas'),
+                      ),
+                      ...listPuskesmas
+                          .where((p) => p.name != null)
+                          .map((p) => DropdownMenuItem<String>(
+                                value: p.name,
+                                child: Text(p.name!),
+                              )),
+                    ],
+                    onChanged: (value) {
+                      context
+                          .read<DashboardCubit>()
+                          .filterByPuskesmas(value);
+                    },
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: state.selectedDesa,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Desa',
+                      prefixIcon: const Icon(Icons.location_on,
+                          color: Colors.blueAccent),
+                      filled: true,
+                      fillColor: Colors.blueGrey[50],
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    hint: const Text('Semua Desa'),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Semua Desa'),
+                      ),
+                      ...filteredDesaList
+                          .where((d) => d.name != null)
+                          .map((d) => DropdownMenuItem<String>(
+                                value: d.name,
+                                child: Text(d.name!),
+                              )),
+                    ],
+                    onChanged: state.selectedPuskesmas == null
+                        ? null
+                        : (value) {
+                            context.read<DashboardCubit>().filterByDesa(value);
+                          },
+                    disabledHint: const Text('Pilih Puskesmas'),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            // Status Filter Chips + Reset Button
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...statusItems.map((item) {
+                  final selected = state.statusFilter == item.$1;
+                  final color = item.$3;
+                  return ChoiceChip(
+                    label: Text(item.$2),
+                    selected: selected,
+                    showCheckmark: false,
+                    selectedColor: color.withOpacity(0.15),
+                    backgroundColor: const Color(0xFFF6F8FB),
+                    side: BorderSide(
+                      color: selected ? color : Colors.blueGrey.withOpacity(0.2),
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight:
+                          selected ? FontWeight.bold : FontWeight.w500,
+                      color: selected ? color : Colors.blueGrey.shade700,
+                    ),
+                    onSelected: (_) {
+                      context.read<DashboardCubit>().filterByStatus(item.$1);
+                    },
+                  );
+                }),
+                if (state.hasActiveFilters)
+                  ActionChip(
+                    avatar: const Icon(Icons.restart_alt_rounded,
+                        size: 16, color: Colors.redAccent),
+                    label: const Text(
+                      'Reset Filter',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                    backgroundColor: Colors.redAccent.withOpacity(0.08),
+                    side: BorderSide(color: Colors.redAccent.withOpacity(0.3)),
+                    onPressed: onResetAll,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-      for (var screening in desaScreenings) {
-        sheet.appendRow([
-          TextCellValue(screening.desa),
-          TextCellValue(screening.name),
-          TextCellValue(screening.nik),
-          TextCellValue(screening.address),
-          TextCellValue(screening.occupation),
-          TextCellValue(DateFormat('dd-MM-yyyy').format(screening.dateOfBirth)),
-          TextCellValue(screening.gender),
-          TextCellValue(screening.phoneNumber),
-          TextCellValue(screening.email),
-          TextCellValue(screening.temperature.toString()),
-          TextCellValue(screening.bloodPressure),
-          TextCellValue(screening.weight.toString()),
-          TextCellValue(screening.height.toString()),
-          TextCellValue(screening.bmi.toString()),
-          TextCellValue(screening.bmiCategoryMale),
-          TextCellValue(screening.bmiCategoryFemale),
-          TextCellValue(screening.contactHistoryTBC ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.contactHistoryTBCRO ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.diagnosedBeforeTBC ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.diagnosedBeforeTBCRO ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.everTreatedTBC ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.treatedTBCMedicineName ?? ''),
-          TextCellValue(screening.incompleteTBCtreatment ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.malnutrition ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.smokerPassiveSmoker ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.diabetesHistory ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.elderly ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.pregnantWoman ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.cough ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.weightLoss ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.unexplainedFever ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.bodyWeakness ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.nightSweats ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.shortnessOfBreath ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.swollenLymphNodes ? 'Ya' : 'Tidak'),
-          TextCellValue(screening.otherSymptoms ?? ''),
-          TextCellValue(screening.suspectedTBC ? 'Ya' : 'Tidak'),
-          TextCellValue(
-              DateFormat('dd-MM-yyyy').format(screening.screeningDate)),
-          TextCellValue(screening.examinerId),
-          TextCellValue(screening.examinerName),
-          TextCellValue(screening.examinerEmail),
-          TextCellValue(screening.status),
-          // Children-specific properties
-          TextCellValue(screening.participantType ?? ''),
-          TextCellValue(screening.kontakTbValue?.toString() ?? ''),
-          TextCellValue(screening.ujiTuberkulinValue?.toString() ?? ''),
-          TextCellValue(screening.giziValue?.toString() ?? ''),
-          TextCellValue(screening.demamValue?.toString() ?? ''),
-          TextCellValue(screening.batukKronikValue?.toString() ?? ''),
-          TextCellValue(screening.pembesaranKelenjarValue?.toString() ?? ''),
-          TextCellValue(screening.pembengkakanValue?.toString() ?? ''),
-          TextCellValue(screening.fotoToraksValue?.toString() ?? ''),
-        ]);
-      }
-    });
+  Widget _buildSearchField() {
+    return TextField(
+      controller: searchController,
+      onChanged: onSearchChanged,
+      decoration: InputDecoration(
+        hintText: 'Cari nama, NIK, desa, atau pemeriksa...',
+        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF2F6BFF)),
+        suffixIcon: searchController.text.isNotEmpty
+            ? IconButton(
+                tooltip: 'Hapus pencarian',
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: onClearSearch,
+              )
+            : null,
+        filled: true,
+        fillColor: const Color(0xFFF6F8FB),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
 
-    // Save the file to device
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      String filePath =
-          '${directory.path}/data_skrining_tbc_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.xlsx';
-      final fileBytes = excel.encode();
-      if (fileBytes != null) {
-        final file = File(filePath);
-        await file.writeAsBytes(fileBytes, flush: true);
+  Widget _buildDateRangeButton(String label, bool hasRange) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor:
+            hasRange ? const Color(0xFF2F6BFF) : Colors.blueGrey.shade700,
+        backgroundColor: hasRange
+            ? const Color(0xFF2F6BFF).withOpacity(0.08)
+            : const Color(0xFFF6F8FB),
+        side: BorderSide(
+          color: hasRange
+              ? const Color(0xFF2F6BFF)
+              : Colors.blueGrey.withOpacity(0.2),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: const Icon(Icons.date_range_rounded, size: 18),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          if (hasRange) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: onClearDateRange,
+              child: const Icon(Icons.close_rounded, size: 16),
+            ),
+          ],
+        ],
+      ),
+      onPressed: onPickDateRange,
+    );
+  }
+}
 
-        // Open the exported file automatically
-        await OpenFile.open(filePath);
+class _TargetProgressBar extends StatelessWidget {
+  final String label;
+  final int current;
+  final int target;
+  final Color color;
 
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Data berhasil diekspor ke $filePath')),
-        );
-      } else {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal mengekspor data.')),
-        );
-      }
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Terjadi kesalahan: $e')),
+  const _TargetProgressBar({
+    required this.label,
+    required this.current,
+    required this.target,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = target == 0 ? 0.0 : (current / target).clamp(0.0, 1.0);
+    final pct = target == 0 ? 0.0 : (current / target) * 100;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF222B45),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$current / $target (${pct.toStringAsFixed(1)}%)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 8,
+            backgroundColor: color.withOpacity(0.12),
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContactBarChart extends StatelessWidget {
+  final int kontakGejala;
+  final int kontakTanpaGejala;
+
+  const _ContactBarChart({
+    required this.kontakGejala,
+    required this.kontakTanpaGejala,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final maxVal =
+        kontakGejala > kontakTanpaGejala ? kontakGejala : kontakTanpaGejala;
+    final maxY = (maxVal + 2).toDouble();
+
+    const barLabels = [
+      ('Kontak +\nGejala', Colors.deepOrange),
+      ('Kontak −\nGejala', Colors.teal),
+    ];
+    final barValues = [kontakGejala, kontakTanpaGejala];
+
+    BarChartGroupData makeGroup(int x) {
+      final color = barLabels[x].$2;
+      return BarChartGroupData(
+        x: x,
+        barRods: [
+          BarChartRodData(
+            toY: barValues[x].toDouble(),
+            color: color,
+            borderRadius: BorderRadius.circular(6),
+            width: 28,
+            backDrawRodData: BackgroundBarChartRodData(
+              show: true,
+              toY: maxY,
+              color: color.withOpacity(0.1),
+            ),
+          ),
+        ],
       );
     }
+
+    return BarChart(
+      BarChartData(
+        alignment: BarChartAlignment.spaceAround,
+        maxY: maxY,
+        barTouchData: BarTouchData(
+          enabled: true,
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final label = barLabels[group.x].$1.replaceAll('\n', ' ');
+              return BarTooltipItem(
+                '$label\n${rod.toY.toInt()} orang',
+                const TextStyle(
+                  color: Colors.black87,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              );
+            },
+          ),
+        ),
+        titlesData: FlTitlesData(
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 28,
+              getTitlesWidget: (value, meta) => Text(
+                value.toInt().toString(),
+                style: const TextStyle(color: Colors.black54, fontSize: 11),
+              ),
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 34,
+              getTitlesWidget: (value, meta) {
+                final i = value.toInt();
+                if (i < 0 || i >= barLabels.length) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Text(
+                    barLabels[i].$1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: barLabels[i].$2,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        ),
+        borderData: FlBorderData(show: false),
+        barGroups: List.generate(barLabels.length, makeGroup),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: Colors.grey.withOpacity(0.12),
+            strokeWidth: 1,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -752,15 +1118,17 @@ class _StatTile extends StatelessWidget {
   final IconData icon;
   final Color color;
 
-  const _StatTile(
-      {required this.label,
-      required this.value,
-      required this.icon,
-      required this.color});
+  const _StatTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         CircleAvatar(
           backgroundColor: color.withOpacity(0.12),
@@ -775,17 +1143,18 @@ class _StatTile extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         SizedBox(
-          width: 58,
+          width: 68,
           child: Text(
             label,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-                fontSize: 10,
-                height: 1.1,
-                color: Colors.black54,
-                fontWeight: FontWeight.w500),
+              fontSize: 10.5,
+              height: 1.15,
+              color: Colors.black54,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -799,8 +1168,11 @@ class _ModernSectionCard extends StatelessWidget {
   final Widget child;
   final Widget? footer;
 
-  const _ModernSectionCard(
-      {required this.title, required this.child, this.footer});
+  const _ModernSectionCard({
+    required this.title,
+    required this.child,
+    this.footer,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -814,11 +1186,14 @@ class _ModernSectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Color(0xFF222B45))),
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: Color(0xFF222B45),
+              ),
+            ),
             const SizedBox(height: 12),
             child,
             if (footer != null) footer!,
@@ -850,14 +1225,14 @@ class _PercentagePie extends StatelessWidget {
     final total = primaryValue + secondaryValue;
     final percentage = total == 0 ? 0.0 : (primaryValue / total) * 100;
     return SizedBox(
-      height: 130,
+      height: 140,
       child: Stack(
         alignment: Alignment.center,
         children: [
           PieChart(
             PieChartData(
               sectionsSpace: 3,
-              centerSpaceRadius: 34,
+              centerSpaceRadius: 38,
               sections: total == 0
                   ? [
                       PieChartSectionData(
@@ -896,10 +1271,7 @@ class _PercentagePie extends StatelessWidget {
               ),
               Text(
                 centerLabel,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Colors.black54,
-                ),
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
               ),
             ],
           ),
@@ -909,11 +1281,17 @@ class _PercentagePie extends StatelessWidget {
   }
 }
 
-// Modern Screening Card
+// Modern Screening Card (Mobile & Tablet)
 class _ModernScreeningCard extends StatelessWidget {
   final ScreeningModel screening;
+  final VoidCallback onTap;
+  final VoidCallback onShowSummary;
 
-  const _ModernScreeningCard({required this.screening});
+  const _ModernScreeningCard({
+    required this.screening,
+    required this.onTap,
+    required this.onShowSummary,
+  });
 
   bool get _hasContact =>
       screening.contactHistoryTBC || screening.contactHistoryTBCRO;
@@ -927,7 +1305,6 @@ class _ModernScreeningCard extends StatelessWidget {
       screening.shortnessOfBreath ||
       screening.swollenLymphNodes;
 
-  /// Contact-based category, or null when there is no contact history.
   String? get _contactCategory {
     if (!_hasContact) return null;
     return _hasSymptoms ? 'KONTAK DENGAN GEJALA' : 'KONTAK TANPA GEJALA';
@@ -939,12 +1316,8 @@ class _ModernScreeningCard extends StatelessWidget {
     final contactColor = _hasSymptoms ? Colors.deepOrange : Colors.teal;
 
     return InkWell(
-      onTap: () async {
-        await Navigator.pushNamed(context, '/detailScreening',
-            arguments: screening);
-        if (!context.mounted) return;
-        context.read<DashboardCubit>().initData();
-      },
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
       child: Card(
         elevation: 2,
         margin: const EdgeInsets.symmetric(vertical: 8.0),
@@ -1003,13 +1376,16 @@ class _ModernScreeningCard extends StatelessWidget {
                               color: contactColor,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              contactCategory,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12.5,
-                                letterSpacing: 0.3,
-                                color: contactColor,
+                            Flexible(
+                              child: Text(
+                                contactCategory,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  letterSpacing: 0.3,
+                                  color: contactColor,
+                                ),
                               ),
                             ),
                           ],
@@ -1021,6 +1397,12 @@ class _ModernScreeningCard extends StatelessWidget {
                         style: const TextStyle(fontSize: 13)),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Ringkasan',
+                icon: const Icon(Icons.summarize_outlined,
+                    color: Colors.blueGrey, size: 22),
+                onPressed: onShowSummary,
               ),
             ],
           ),
@@ -1065,7 +1447,13 @@ class _LegendDot extends StatelessWidget {
 
 // Empty state shown when there are no screenings to display
 class _EmptyScreeningState extends StatelessWidget {
-  const _EmptyScreeningState();
+  final bool hasActiveFilters;
+  final VoidCallback onResetFilters;
+
+  const _EmptyScreeningState({
+    required this.hasActiveFilters,
+    required this.onResetFilters,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1075,14 +1463,16 @@ class _EmptyScreeningState extends StatelessWidget {
           radius: 34,
           backgroundColor: Colors.blueGrey.withOpacity(0.08),
           child: Icon(
-            Icons.inbox_rounded,
+            hasActiveFilters ? Icons.search_off_rounded : Icons.inbox_rounded,
             size: 34,
             color: Colors.blueGrey.shade300,
           ),
         ),
         const SizedBox(height: 14),
         Text(
-          'Belum ada data skrining',
+          hasActiveFilters
+              ? 'Tidak ada data yang cocok dengan filter'
+              : 'Belum ada data skrining',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 15,
@@ -1091,10 +1481,20 @@ class _EmptyScreeningState extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Data yang telah diskrining akan muncul di sini.',
+          hasActiveFilters
+              ? 'Coba ubah kata kunci pencarian atau reset filter.'
+              : 'Data yang telah diskrining akan muncul di sini.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: Colors.blueGrey.shade400),
         ),
+        if (hasActiveFilters) ...[
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+            label: const Text('Reset Filter'),
+            onPressed: onResetFilters,
+          ),
+        ],
       ],
     );
   }

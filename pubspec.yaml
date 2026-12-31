@@ -37,11 +37,14 @@ dependencies:
   excel: ^4.0.6
   path_provider: ^2.1.5
   open_file: ^3.5.10
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  bloc_test: ^9.1.7
+  mocktail: ^1.0.4
 
 flutter:
   uses-material-design: true

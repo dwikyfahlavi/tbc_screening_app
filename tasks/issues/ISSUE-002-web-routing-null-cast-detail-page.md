@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-002
 - **Priority:** P0
-- **Status:** issue
+- **Status:** resolved (pending local verification)
 - **Related:** TASK-002
 - **Discovered During:** Initial Web Readiness Audit
 
@@ -18,4 +18,4 @@
 Refreshing the browser or opening `/detailScreening` directly on Web passes `null` route arguments, triggering a runtime type cast crash (`Null` is not a subtype of `ScreeningModel`).
 
 ## Remediation
-Use `onGenerateRoute` with a safe `args is ScreeningModel` guard that falls back to `HomePage`, tracked in [TASK-002](../backlog/TASK-002-web-routing-and-config.md).
+Use `onGenerateRoute` with a safe `args is ScreeningModel` guard that falls back to `HomePage`, completed in [TASK-002](../done/TASK-002-web-routing-and-config.md). Pending local `fvm flutter build web --release` verification.

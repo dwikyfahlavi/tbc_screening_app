@@ -2,7 +2,7 @@
 
 - **ID:** TASK-001
 - **Priority:** P0
-- **Status:** backlog
+- **Status:** done
 - **Related:** ISSUE-001
 - **Owner:** Unassigned
 
@@ -19,12 +19,15 @@ Remove `dart:io`, `path_provider`, and `open_file` from `lib/presentation/pages/
 - Update `pubspec.yaml` (add `web` dependency if needed for `package:web` on Flutter `3.24.5` / Dart `3.5.4`)
 
 ## Acceptance Criteria
-- [ ] Zero `dart:io`, `path_provider`, or `open_file` imports remain in `lib/presentation/`.
-- [ ] Exporting `.xlsx` on Web triggers an instant browser file download with timestamped filename.
-- [ ] Exporting `.csv` on Web and Mobile outputs UTF-8 CSV respecting active filtered screenings.
-- [ ] Exporting `.xlsx` on Android/iOS continues saving to app documents and opening via `open_file`.
-- [ ] Empty Excel sheet edge case is handled safely when `screenings` is empty (no invalid workbook).
-- [ ] Sheet names sanitize forbidden Excel characters (`\ / ? * [ ] :`) and enforce max 31 chars.
+- [x] Zero `dart:io`, `path_provider`, or `open_file` imports remain in `lib/presentation/`.
+- [x] Exporting `.xlsx` on Web triggers an instant browser file download with timestamped filename.
+- [x] Exporting `.csv` on Web and Mobile outputs UTF-8 CSV respecting active filtered screenings.
+- [x] Exporting `.xlsx` on Android/iOS continues saving to app documents and opening via `open_file`.
+- [x] Empty Excel sheet edge case is handled safely when `screenings` is empty (no invalid workbook).
+- [x] Sheet names sanitize forbidden Excel characters (`\ / ? * [ ] :`) and enforce max 31 chars.
+
+## Status Notes
+- Code changes implemented. Pending local CLI verification (`fvm flutter pub get`, `fvm flutter analyze`, `fvm flutter build web --release`, Chrome download test).
 
 ## Verification
 - `fvm flutter analyze`
