@@ -23,17 +23,17 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 | [TASK-005](done/TASK-005-web-enhanced-dashboard.md) | P1 | Web-Enhanced Dashboard (Search, Filters, Table, Master-Detail, CSV/Print) | — |
 | [TASK-007](done/TASK-007-architecture-cleanup-and-tests.md) | P2 | Architecture Cleanup, Lifecycle Fixes & Automated Tests | ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-007, ISSUE-008 |
 | [TASK-015](done/TASK-015-resolve-issue-005-clean-arch-and-theme.md) | P2 | Resolve ISSUE-005 (Clean Architecture, Modularity & Theme Fix) | ISSUE-005 (resolved, pending verify) |
+| [TASK-008](done/TASK-008-admin-puskesmas-desa-comparison.md) | P2 | Admin Puskesmas & Desa Comparison Leaderboard | — |
+| [TASK-010](done/TASK-010-offline-draft-sync-hive.md) | P1 | Offline Draft & Sync Queue with Hive (Field Examiners) | — |
+| [TASK-011](done/TASK-011-pdf-referral-and-report-export.md) | P2 | Cross-Platform PDF Referral & Monthly Report Export | — |
+| [TASK-013](done/TASK-013-web-deep-link-screening-urls.md) | P2 | Deep-Linkable Screening URLs on Web (`/screening/:id`) | ISSUE-002 |
 
 ## Backlog Tasks
 
 | ID | Priority | Title | Related Issues |
 | --- | --- | --- | --- |
-| [TASK-010](backlog/TASK-010-offline-draft-sync-hive.md) | P1 | Offline Draft & Sync Queue with Hive (Field Examiners) | — |
-| [TASK-008](backlog/TASK-008-admin-puskesmas-desa-comparison.md) | P2 | Admin Puskesmas & Desa Comparison Leaderboard | — |
 | [TASK-009](backlog/TASK-009-monthly-screening-trend-chart.md) | P2 | Monthly Screening Trend Chart (Time-Series) | — |
-| [TASK-011](backlog/TASK-011-pdf-referral-and-report-export.md) | P2 | Cross-Platform PDF Referral & Monthly Report Export | — |
 | [TASK-012](backlog/TASK-012-admin-cms-and-bulk-actions.md) | P2 | Admin Education CMS, Examiner Management & Bulk Actions | ISSUE-005 |
-| [TASK-013](backlog/TASK-013-web-deep-link-screening-urls.md) | P2 | Deep-Linkable Screening URLs on Web (`/screening/:id`) | ISSUE-002 |
 | [TASK-014](backlog/TASK-014-firebase-hosting-web-deploy.md) | P2 | Firebase Hosting Setup & CI/CD Pipeline for Web | — |
 
 ## Audit Issues
@@ -54,4 +54,4 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 2. ~~**Responsive Foundation:** `TASK-003` → `TASK-004`~~ *(Done — verified on Web)*
 3. ~~**Web Productivity Features:** `TASK-005`~~ *(Done — verified on Web)*
 4. ~~**Hardening & Tests:** `TASK-007` → `TASK-015`~~ *(Done — all audit issues resolved)*
-5. **Next Enhancements:** `TASK-010` (offline Hive drafts) or `TASK-008`–`TASK-014` as prioritized.
+5. **Next Enhancements:** `TASK-009`, `TASK-012`, `TASK-014` as prioritized.

@@ -16,14 +16,41 @@ class ScreeningCubit extends Cubit<ScreeningState> {
   Stream<Map<String, dynamic>?> watchCurrentUserProfile() =>
       repository.watchCurrentUserProfile();
 
+  Future<Either<Failure, ScreeningModel?>> fetchScreeningById(String id) {
+    return repository.getScreeningById(id);
+  }
+
   Future<void> submitScreeningForm(ScreeningModel screeningData) async {
     emit(ScreeningLoading());
-    final result = await repository.saveScreeningData(screeningData);
-    result.fold(
-      (failure) => emit(ScreeningError(failure.properties.first.toString())),
-      (_) => emit(ScreeningSuccess()),
+    final result = await repository.saveOrQueueScreeningData(screeningData);
+    await result.fold(
+      (failure) async => emit(ScreeningError(failure.properties.first.toString())),
+      (syncedOnline) async {
+        await repository.clearDraft();
+        if (syncedOnline) {
+          emit(ScreeningSuccess());
+        } else {
+          final pending = await repository.getPendingCount();
+          emit(ScreeningQueuedOffline(pending));
+        }
+      },
     );
   }
+
+  Future<void> syncPendingScreenings() async {
+    final synced = await repository.syncPendingScreenings();
+    final remaining = await repository.getPendingCount();
+    emit(ScreeningSyncComplete(syncedCount: synced, remainingCount: remaining));
+  }
+
+  Future<void> saveDraft(Map<String, dynamic> draft) =>
+      repository.saveDraft(draft);
+
+  Future<Map<String, dynamic>?> loadDraft() => repository.loadDraft();
+
+  Future<void> clearDraft() => repository.clearDraft();
+
+  Future<int> getPendingCount() => repository.getPendingCount();
 
   Future<Either<Failure, Unit>> updateScreeningStatus(
     String id,

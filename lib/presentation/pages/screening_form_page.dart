@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/core/utils/screening_calculator.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
+import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/screening_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/screening_state.dart';
 import 'package:tbc_screening_app/presentation/widgets/custom_text_field_widget.dart';
@@ -79,6 +80,8 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
   int? _pembengkakanValue;
   int? _fotoToraksValue;
   StreamSubscription<Map<String, dynamic>?>? _userSubscription;
+  int _pendingSyncCount = 0;
+  Map<String, dynamic>? _savedDraft;
 
   @override
   void initState() {
@@ -86,7 +89,132 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _subscribeToUserProfile();
+      _loadLocalOfflineState();
     });
+  }
+
+  Future<void> _loadLocalOfflineState() async {
+    final cubit = context.read<ScreeningCubit>();
+    final pending = await cubit.getPendingCount();
+    final draft = await cubit.loadDraft();
+    if (!mounted) return;
+    setState(() {
+      _pendingSyncCount = pending;
+      _savedDraft = draft;
+    });
+  }
+
+  Future<void> _saveCurrentDraft() async {
+    final draft = <String, dynamic>{
+      'name': _nameController.text,
+      'nik': _nikController.text,
+      'address': _addressController.text,
+      'occupation': _occupationController.text,
+      'dob': _selectedDateOfBirth?.toIso8601String(),
+      'dobText': _dobController.text,
+      'gender': _selectedGender,
+      'phone': _phoneNumberController.text,
+      'email': _emailController.text,
+      'temperature': _temperatureController.text,
+      'bloodPressure': _bloodPressureController.text,
+      'weight': _weightController.text,
+      'height': _heightController.text,
+      'treatedMedicine': _treatedTBCMedicineNameController.text,
+      'otherSymptoms': _otherSymptomsController.text,
+      'contactHistoryTBC': _contactHistoryTBC,
+      'contactHistoryTBCRO': _contactHistoryTBCRO,
+      'diagnosedBeforeTBC': _diagnosedBeforeTBC,
+      'diagnosedBeforeTBCRO': _diagnosedBeforeTBCRO,
+      'everTreatedTBC': _everTreatedTBC,
+      'incompleteTBCtreatment': _incompleteTBCtreatment,
+      'malnutrition': _malnutrition,
+      'smokerPassiveSmoker': _smokerPassiveSmoker,
+      'diabetesHistory': _diabetesHistory,
+      'elderly': _elderly,
+      'pregnantWoman': _pregnantWoman,
+      'cough': _cough,
+      'weightLoss': _weightLoss,
+      'unexplainedFever': _unexplainedFever,
+      'bodyWeakness': _bodyWeakness,
+      'nightSweats': _nightSweats,
+      'shortnessOfBreath': _shortnessOfBreath,
+      'swollenLymphNodes': _swollenLymphNodes,
+      'participantType': _selectedParticipantType,
+      'kontakTbValue': _kontakTbValue,
+      'ujiTuberkulinKey': _ujiTuberkulinKey,
+      'ujiTuberkulinValue': _ujiTuberkulinValue,
+      'giziValue': _giziValue,
+      'demamValue': _demamValue,
+      'batukKronikValue': _batukKronikValue,
+      'pembesaranKelenjarValue': _pembesaranKelenjarValue,
+      'pembengkakanKey': _pembengkakanKey,
+      'pembengkakanValue': _pembengkakanValue,
+      'fotoToraksValue': _fotoToraksValue,
+    };
+    await context.read<ScreeningCubit>().saveDraft(draft);
+    if (!mounted) return;
+    setState(() => _savedDraft = draft);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Draf disimpan secara lokal')),
+    );
+  }
+
+  void _restoreDraft(Map<String, dynamic> draft) {
+    setState(() {
+      _nameController.text = (draft['name'] as String?) ?? '';
+      _nikController.text = (draft['nik'] as String?) ?? '';
+      _addressController.text = (draft['address'] as String?) ?? '';
+      _occupationController.text = (draft['occupation'] as String?) ?? '';
+      final rawDob = draft['dob'] as String?;
+      _selectedDateOfBirth =
+          rawDob != null ? DateTime.tryParse(rawDob) : null;
+      _dobController.text = (draft['dobText'] as String?) ?? '';
+      _selectedGender = draft['gender'] as String?;
+      _phoneNumberController.text = (draft['phone'] as String?) ?? '';
+      _emailController.text = (draft['email'] as String?) ?? '';
+      _temperatureController.text = (draft['temperature'] as String?) ?? '';
+      _bloodPressureController.text =
+          (draft['bloodPressure'] as String?) ?? '';
+      _weightController.text = (draft['weight'] as String?) ?? '';
+      _heightController.text = (draft['height'] as String?) ?? '';
+      _treatedTBCMedicineNameController.text =
+          (draft['treatedMedicine'] as String?) ?? '';
+      _otherSymptomsController.text =
+          (draft['otherSymptoms'] as String?) ?? '';
+      _contactHistoryTBC = draft['contactHistoryTBC'] == true;
+      _contactHistoryTBCRO = draft['contactHistoryTBCRO'] == true;
+      _diagnosedBeforeTBC = draft['diagnosedBeforeTBC'] == true;
+      _diagnosedBeforeTBCRO = draft['diagnosedBeforeTBCRO'] == true;
+      _everTreatedTBC = draft['everTreatedTBC'] == true;
+      _incompleteTBCtreatment = draft['incompleteTBCtreatment'] == true;
+      _malnutrition = draft['malnutrition'] == true;
+      _smokerPassiveSmoker = draft['smokerPassiveSmoker'] == true;
+      _diabetesHistory = draft['diabetesHistory'] == true;
+      _elderly = draft['elderly'] == true;
+      _pregnantWoman = draft['pregnantWoman'] == true;
+      _cough = draft['cough'] == true;
+      _weightLoss = draft['weightLoss'] == true;
+      _unexplainedFever = draft['unexplainedFever'] == true;
+      _bodyWeakness = draft['bodyWeakness'] == true;
+      _nightSweats = draft['nightSweats'] == true;
+      _shortnessOfBreath = draft['shortnessOfBreath'] == true;
+      _swollenLymphNodes = draft['swollenLymphNodes'] == true;
+      _selectedParticipantType = draft['participantType'] as String?;
+      _kontakTbValue = draft['kontakTbValue'] as int?;
+      _ujiTuberkulinKey = draft['ujiTuberkulinKey'] as String?;
+      _ujiTuberkulinValue = draft['ujiTuberkulinValue'] as int?;
+      _giziValue = draft['giziValue'] as int?;
+      _demamValue = draft['demamValue'] as int?;
+      _batukKronikValue = draft['batukKronikValue'] as int?;
+      _pembesaranKelenjarValue = draft['pembesaranKelenjarValue'] as int?;
+      _pembengkakanKey = draft['pembengkakanKey'] as String?;
+      _pembengkakanValue = draft['pembengkakanValue'] as int?;
+      _fotoToraksValue = draft['fotoToraksValue'] as int?;
+      _savedDraft = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Draf berhasil dipulihkan')),
+    );
   }
 
   @override
@@ -355,6 +483,37 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
             const SnackBar(content: Text('Data berhasil disimpan!')),
           );
           _resetForm();
+          setState(() => _savedDraft = null);
+        } else if (state is ScreeningQueuedOffline) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Offline: data disimpan ke antrean lokal (${state.pendingCount} menunggu sinkronisasi).',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
+          _resetForm();
+          setState(() {
+            _pendingSyncCount = state.pendingCount;
+            _savedDraft = null;
+          });
+        } else if (state is ScreeningSyncComplete) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                state.syncedCount > 0
+                    ? '${state.syncedCount} data berhasil disinkronkan!'
+                    : 'Tidak ada data yang berhasil disinkronkan (masih offline).',
+              ),
+              backgroundColor:
+                  state.syncedCount > 0 ? Colors.green : Colors.orange,
+            ),
+          );
+          setState(() => _pendingSyncCount = state.remainingCount);
+          if (state.syncedCount > 0) {
+            context.read<DashboardCubit>().initData();
+          }
         } else if (state is ScreeningError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error: ${state.message}')),
@@ -371,6 +530,19 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
           backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
           elevation: 0,
+          actions: [
+            TextButton.icon(
+              onPressed: _saveCurrentDraft,
+              icon: const Icon(Icons.save_outlined, color: Colors.white),
+              label: const Text(
+                'Simpan Draf',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
           flexibleSpace: const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -398,6 +570,91 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                 child: Column(
                   children: [
                     const ScreeningFormIntroCard(),
+                    if (_savedDraft != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        color: Colors.blue.shade50,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: Colors.blue.shade200),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.restore_rounded,
+                                  color: Color(0xFF2F6BFF)),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Text(
+                                  'Ada draf skrining tersimpan.',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await context
+                                      .read<ScreeningCubit>()
+                                      .clearDraft();
+                                  if (!mounted) return;
+                                  setState(() => _savedDraft = null);
+                                },
+                                child: const Text('Hapus'),
+                              ),
+                              ElevatedButton(
+                                onPressed: () => _restoreDraft(_savedDraft!),
+                                child: const Text('Pulihkan'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (_pendingSyncCount > 0) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        color: Colors.orange.shade50,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: Colors.orange.shade200),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.cloud_upload_outlined,
+                                  color: Colors.deepOrange),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '$_pendingSyncCount data menunggu sinkronisasi offline.',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.deepOrange,
+                                ),
+                                onPressed: () => context
+                                    .read<ScreeningCubit>()
+                                    .syncPendingScreenings(),
+                                child: const Text('Sinkronkan'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _buildIdentitySection(context),
                     const SizedBox(height: 16),

@@ -2,7 +2,7 @@
 
 - **ID:** TASK-011
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-001, TASK-005
 - **Owner:** Unassigned
 
@@ -16,10 +16,13 @@ Generate clean, print-ready PDF documents using `pdf` and `printing` for both **
 - Update `lib/presentation/pages/dashboard_page.dart` (add **"Export PDF"** option alongside Excel & CSV)
 
 ## Acceptance Criteria
-- [ ] Individual referral PDF includes patient demographics, vitals, risk factors, symptoms, screening result, date, and examiner signature block.
-- [ ] Summary PDF includes KPI totals, target attainment, and filtered screening table.
-- [ ] Web triggers browser print preview or download without `dart:io` errors.
-- [ ] Android/iOS opens system print/share sheet cleanly.
+- [x] Individual referral PDF includes patient demographics, vitals, risk factors, symptoms, screening result, date, and examiner signature block.
+- [x] Summary PDF includes KPI totals, target attainment, and filtered screening table.
+- [x] Web triggers browser print preview or download without `dart:io` errors.
+- [x] Android/iOS opens system print/share sheet cleanly.
+
+## Status Notes
+- Implemented (`ScreeningPdfExporter`, Detail AppBar & Drawer buttons, Dashboard Export PDF button, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter pub get`

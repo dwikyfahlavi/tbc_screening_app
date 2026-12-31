@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
+import 'package:tbc_screening_app/core/utils/screening_pdf_exporter.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
@@ -10,9 +12,14 @@ import 'package:tbc_screening_app/presentation/cubit/screening_cubit.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class DetailScreeningPersonPage extends StatefulWidget {
-  final ScreeningModel screening;
+  final ScreeningModel? screening;
+  final String? screeningId;
 
-  const DetailScreeningPersonPage({super.key, required this.screening});
+  const DetailScreeningPersonPage({
+    super.key,
+    this.screening,
+    this.screeningId,
+  }) : assert(screening != null || screeningId != null);
 
   @override
   State<DetailScreeningPersonPage> createState() =>
@@ -22,19 +29,57 @@ class DetailScreeningPersonPage extends StatefulWidget {
 class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
   String status = '';
   UserModel? userModel;
+  ScreeningModel? _resolvedScreening;
+  bool _isLoadingScreening = false;
+  bool _notFound = false;
+
   String _formatDate(DateTime date) =>
       DateFormat('dd MMM yyyy', 'id_ID').format(date);
 
   @override
   void initState() {
     super.initState();
+    _resolvedScreening = widget.screening;
+    if (_resolvedScreening != null) {
+      status = _resolvedScreening!.status;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      if (_resolvedScreening == null && widget.screeningId != null) {
+        setState(() => _isLoadingScreening = true);
+        final res = await context
+            .read<ScreeningCubit>()
+            .fetchScreeningById(widget.screeningId!);
+        if (!mounted) return;
+        res.fold(
+          (_) => setState(() {
+            _isLoadingScreening = false;
+            _notFound = true;
+          }),
+          (fetched) {
+            if (fetched == null) {
+              setState(() {
+                _isLoadingScreening = false;
+                _notFound = true;
+              });
+            } else {
+              setState(() {
+                _resolvedScreening = fetched;
+                status = fetched.status;
+                _isLoadingScreening = false;
+              });
+            }
+          },
+        );
+      }
+
       final value = await context.read<DashboardCubit>().fetchUserData();
       if (!mounted || value == null) return;
       setState(() {
         userModel = value;
-        status = widget.screening.status;
+        if (_resolvedScreening != null && status.isEmpty) {
+          status = _resolvedScreening!.status;
+        }
       });
     });
   }
@@ -144,10 +189,50 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isMale = widget.screening.gender.toLowerCase() == 'male';
+    if (_isLoadingScreening) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF6F8FB),
+        appBar: AppBar(title: const Text('Detail Skrining')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final screening = _resolvedScreening;
+    if (_notFound || screening == null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF6F8FB),
+        appBar: AppBar(title: const Text('Detail Skrining')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.search_off_rounded,
+                    size: 56, color: Colors.blueGrey.shade300),
+                const SizedBox(height: 12),
+                const Text(
+                  'Data skrining tidak ditemukan',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.home_rounded),
+                  label: const Text('Kembali ke Beranda'),
+                  onPressed: () =>
+                      Navigator.of(context).pushReplacementNamed('/home'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isMale = screening.gender.toLowerCase() == 'male';
     final bmiCategory = isMale
-        ? widget.screening.bmiCategoryMale
-        : widget.screening.bmiCategoryFemale;
+        ? screening.bmiCategoryMale
+        : screening.bmiCategoryFemale;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -157,6 +242,26 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
         elevation: 0,
         foregroundColor: Colors.white,
         actions: [
+          if (screening.id != null && screening.id!.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.link_rounded),
+              tooltip: 'Salin Tautan',
+              onPressed: () async {
+                final link = kIsWeb
+                    ? '${Uri.base.origin}/#/screening/${screening.id}'
+                    : '/screening/${screening.id}';
+                await Clipboard.setData(ClipboardData(text: link));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Tautan skrining disalin')),
+                );
+              },
+            ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            tooltip: 'Cetak / PDF Rujukan',
+            onPressed: () => ScreeningPdfExporter.printReferralPdf(screening),
+          ),
           if (userModel?.role == 'admin')
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
@@ -204,11 +309,11 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                     ),
                   ),
                 );
-                if (confirm == true && widget.screening.id != null) {
+                if (confirm == true && screening.id != null) {
                   if (!context.mounted) return;
                   final result = await context
                       .read<ScreeningCubit>()
-                      .deleteScreening(widget.screening.id!);
+                      .deleteScreening(screening.id!);
                   if (!mounted) return;
                   result.fold(
                     (failure) {
@@ -307,7 +412,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 context,
                                 icon: Icons.badge,
                                 label: 'NIK',
-                                value: widget.screening.nik,
+                                value: screening.nik,
                                 selectable: true,
                                 copyable: true,
                               ),
@@ -315,20 +420,20 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 context,
                                 icon: Icons.home,
                                 label: 'Alamat',
-                                value: widget.screening.address,
+                                value: screening.address,
                                 selectable: true,
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.work,
                                 label: 'Pekerjaan',
-                                value: widget.screening.occupation,
+                                value: screening.occupation,
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.phone,
                                 label: 'No. Telepon',
-                                value: widget.screening.phoneNumber,
+                                value: screening.phoneNumber,
                                 selectable: true,
                                 copyable: true,
                               ),
@@ -336,7 +441,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 context,
                                 icon: Icons.email,
                                 label: 'Email',
-                                value: widget.screening.email,
+                                value: screening.email,
                                 selectable: true,
                                 copyable: true,
                               ),
@@ -344,32 +449,32 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 context,
                                 icon: Icons.thermostat,
                                 label: 'Suhu Tubuh',
-                                value: '${widget.screening.temperature} °C',
+                                value: '${screening.temperature} °C',
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.monitor_heart,
                                 label: 'Tekanan Darah',
-                                value: widget.screening.bloodPressure,
+                                value: screening.bloodPressure,
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.monitor_weight,
                                 label: 'Berat Badan',
-                                value: '${widget.screening.weight} kg',
+                                value: '${screening.weight} kg',
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.height,
                                 label: 'Tinggi Badan',
-                                value: '${widget.screening.height} cm',
+                                value: '${screening.height} cm',
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.calculate,
                                 label: 'IMT',
                                 value:
-                                    '${widget.screening.bmi.toStringAsFixed(2)} ($bmiCategory)',
+                                    '${screening.bmi.toStringAsFixed(2)} ($bmiCategory)',
                               ),
                               const SizedBox(height: 12),
                               Divider(
@@ -384,14 +489,14 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 icon: Icons.calendar_today,
                                 label: 'Tanggal Skrining',
                                 value:
-                                    _formatDate(widget.screening.screeningDate),
+                                    _formatDate(screening.screeningDate),
                               ),
                               _buildInfoTile(
                                 context,
                                 icon: Icons.person_search,
                                 label: 'Pemeriksa',
                                 value:
-                                    '${widget.screening.examinerName} (${widget.screening.examinerEmail})',
+                                    '${screening.examinerName} (${screening.examinerEmail})',
                               ),
                             ],
                           );
@@ -409,49 +514,49 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                               const SizedBox(height: 8),
                               _buildBoolTile(context,
                                   label: 'Riwayat Kontak TBC',
-                                  value: widget.screening.contactHistoryTBC),
+                                  value: screening.contactHistoryTBC),
                               _buildBoolTile(context,
                                   label: 'Riwayat Kontak TBC RO',
-                                  value: widget.screening.contactHistoryTBCRO),
+                                  value: screening.contactHistoryTBCRO),
                               _buildBoolTile(context,
                                   label: 'Pernah Didiagnosis TBC',
-                                  value: widget.screening.diagnosedBeforeTBC),
+                                  value: screening.diagnosedBeforeTBC),
                               _buildBoolTile(context,
                                   label: 'Pernah Didiagnosis TBC RO',
-                                  value: widget.screening.diagnosedBeforeTBCRO),
+                                  value: screening.diagnosedBeforeTBCRO),
                               _buildBoolTile(context,
                                   label: 'Pernah Diobati TBC',
-                                  value: widget.screening.everTreatedTBC),
-                              if (widget.screening.treatedTBCMedicineName !=
+                                  value: screening.everTreatedTBC),
+                              if (screening.treatedTBCMedicineName !=
                                       null &&
-                                  widget.screening.treatedTBCMedicineName!
+                                  screening.treatedTBCMedicineName!
                                       .isNotEmpty)
                                 _buildInfoTile(
                                   context,
                                   icon: Icons.medication,
                                   label: 'Obat TBC yang Pernah Dikonsumsi',
                                   value:
-                                      widget.screening.treatedTBCMedicineName!,
+                                      screening.treatedTBCMedicineName!,
                                 ),
                               _buildBoolTile(context,
                                   label: 'Pengobatan TBC Tidak Tuntas',
                                   value:
-                                      widget.screening.incompleteTBCtreatment),
+                                      screening.incompleteTBCtreatment),
                               _buildBoolTile(context,
                                   label: 'Malnutrisi',
-                                  value: widget.screening.malnutrition),
+                                  value: screening.malnutrition),
                               _buildBoolTile(context,
                                   label: 'Perokok/Perokok Pasif',
-                                  value: widget.screening.smokerPassiveSmoker),
+                                  value: screening.smokerPassiveSmoker),
                               _buildBoolTile(context,
                                   label: 'Riwayat Diabetes',
-                                  value: widget.screening.diabetesHistory),
+                                  value: screening.diabetesHistory),
                               _buildBoolTile(context,
                                   label: 'Lansia',
-                                  value: widget.screening.elderly),
+                                  value: screening.elderly),
                               _buildBoolTile(context,
                                   label: 'Ibu Hamil',
-                                  value: widget.screening.pregnantWoman),
+                                  value: screening.pregnantWoman),
                               const SizedBox(height: 12),
                               Divider(
                                 height: 1,
@@ -470,32 +575,32 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                               const SizedBox(height: 8),
                               _buildBoolTile(context,
                                   label: 'Batuk',
-                                  value: widget.screening.cough),
+                                  value: screening.cough),
                               _buildBoolTile(context,
                                   label: 'Penurunan Berat Badan',
-                                  value: widget.screening.weightLoss),
+                                  value: screening.weightLoss),
                               _buildBoolTile(context,
                                   label: 'Demam Tanpa Sebab',
-                                  value: widget.screening.unexplainedFever),
+                                  value: screening.unexplainedFever),
                               _buildBoolTile(context,
                                   label: 'Lemas',
-                                  value: widget.screening.bodyWeakness),
+                                  value: screening.bodyWeakness),
                               _buildBoolTile(context,
                                   label: 'Berkeringat di Malam Hari',
-                                  value: widget.screening.nightSweats),
+                                  value: screening.nightSweats),
                               _buildBoolTile(context,
                                   label: 'Sesak Napas',
-                                  value: widget.screening.shortnessOfBreath),
+                                  value: screening.shortnessOfBreath),
                               _buildBoolTile(context,
                                   label: 'Pembengkakan Kelenjar Getah Bening',
-                                  value: widget.screening.swollenLymphNodes),
-                              if (widget.screening.otherSymptoms != null &&
-                                  widget.screening.otherSymptoms!.isNotEmpty)
+                                  value: screening.swollenLymphNodes),
+                              if (screening.otherSymptoms != null &&
+                                  screening.otherSymptoms!.isNotEmpty)
                                 _buildInfoTile(
                                   context,
                                   icon: Icons.info_outline,
                                   label: 'Gejala Lainnya',
-                                  value: widget.screening.otherSymptoms!,
+                                  value: screening.otherSymptoms!,
                                 ),
                               const SizedBox(height: 12),
                               Divider(
@@ -507,7 +612,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                               const SizedBox(height: 12),
                               _buildBoolTile(context,
                                   label: 'Tersangka TBC',
-                                  value: widget.screening.suspectedTBC),
+                                  value: screening.suspectedTBC),
                             ],
                           );
 
@@ -515,7 +620,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                widget.screening.name,
+                                screening.name,
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: theme.colorScheme.primary,
@@ -524,7 +629,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${_formatDate(widget.screening.dateOfBirth)} • ${isMale ? "Laki-laki" : "Perempuan"}',
+                                '${_formatDate(screening.dateOfBirth)} • ${isMale ? "Laki-laki" : "Perempuan"}',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: Colors.grey[700],
                                 ),
@@ -536,14 +641,14 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                 label: 'Status',
                                 value: status.isNotEmpty
                                     ? status
-                                    : widget.screening.status,
+                                    : screening.status,
                                 onTap: userModel?.role == 'admin'
                                     ? () {
                                         showDialog(
                                           context: context,
                                           builder: (dialogContext) {
                                             String newStatus =
-                                                widget.screening.status;
+                                                screening.status;
                                             return ResponsiveDialog(
                                               maxWidth: 440,
                                               child: Padding(
@@ -620,8 +725,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                                         ElevatedButton(
                                                           onPressed: () async {
                                                             final screeningId =
-                                                                widget.screening
-                                                                    .id;
+                                                                screening.id;
                                                             if (screeningId ==
                                                                 null) {
                                                               return;

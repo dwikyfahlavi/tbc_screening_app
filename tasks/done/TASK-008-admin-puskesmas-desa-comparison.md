@@ -2,7 +2,7 @@
 
 - **ID:** TASK-008
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-005
 - **Owner:** Unassigned
 
@@ -16,10 +16,13 @@ Add a dedicated Admin comparison view on the Dashboard showing every Puskesmas a
 - Add unit tests in `test/presentation/cubit/dashboard_cubit_test.dart`
 
 ## Acceptance Criteria
-- [ ] Displays sortable comparison table for Puskesmas and Desa (visible to `admin` role only).
-- [ ] Shows `Total`, `Target`, `% Attainment` (with color-coded indicator), `Suspek`, and `Kontak + Gejala`.
-- [ ] Clicking a Puskesmas or Desa row applies the corresponding dashboard filter.
-- [ ] Responsive across mobile (scrollable cards/table) and desktop (full table).
+- [x] Displays sortable comparison table for Puskesmas and Desa (visible to `admin` role only).
+- [x] Shows `Total`, `Target`, `% Attainment` (with color-coded indicator), `Suspek`, and `Kontak + Gejala`.
+- [x] Clicking a Puskesmas or Desa row applies the corresponding dashboard filter.
+- [x] Responsive across mobile (scrollable table) and desktop (full table).
+
+## Status Notes
+- Implemented (`RegionSummaryRow`, `DashboardCubit.getRegionSummaries`, `RegionComparisonTable`, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter analyze`

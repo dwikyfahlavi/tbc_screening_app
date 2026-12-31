@@ -2,12 +2,16 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tbc_screening_app/core/error/failures.dart';
+import 'package:tbc_screening_app/data/datasources/screening_local_datasource.dart';
 import 'package:tbc_screening_app/data/datasources/screening_remote_datasource.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/repositories/screening_repository.dart';
 
 class MockScreeningRemoteDataSource extends Mock
     implements ScreeningRemoteDataSource {}
+
+class MockScreeningLocalDataSource extends Mock
+    implements ScreeningLocalDataSource {}
 
 void main() {
   late MockScreeningRemoteDataSource mockRemoteDataSource;
@@ -156,6 +160,57 @@ void main() {
 
       // Assert
       expect(result.isLeft(), isTrue);
+    });
+  });
+
+  group('ScreeningRepository offline queue & deep link', () {
+    test('saveOrQueueScreeningData queues locally when remote fails', () async {
+      // Arrange
+      final mockLocal = MockScreeningLocalDataSource();
+      final offlineRepo = ScreeningRepository(mockRemoteDataSource, mockLocal);
+      when(() => mockRemoteDataSource.saveScreeningData(sampleScreening))
+          .thenThrow(Exception('Offline'));
+      when(() => mockLocal.enqueueScreening(sampleScreening))
+          .thenAnswer((_) async {});
+
+      // Act
+      final result =
+          await offlineRepo.saveOrQueueScreeningData(sampleScreening);
+
+      // Assert
+      expect(result, const Right<Failure, bool>(false));
+      verify(() => mockLocal.enqueueScreening(sampleScreening)).called(1);
+    });
+
+    test('syncPendingScreenings removes queued item only after remote save',
+        () async {
+      // Arrange
+      final mockLocal = MockScreeningLocalDataSource();
+      final offlineRepo = ScreeningRepository(mockRemoteDataSource, mockLocal);
+      when(() => mockLocal.getPendingQueue())
+          .thenAnswer((_) async => [(key: 'k1', screening: sampleScreening)]);
+      when(() => mockRemoteDataSource.saveScreeningData(sampleScreening))
+          .thenAnswer((_) async => unit);
+      when(() => mockLocal.removeQueuedItem('k1')).thenAnswer((_) async {});
+
+      // Act
+      final synced = await offlineRepo.syncPendingScreenings();
+
+      // Assert
+      expect(synced, 1);
+      verify(() => mockLocal.removeQueuedItem('k1')).called(1);
+    });
+
+    test('getScreeningById returns Right(ScreeningModel) when found', () async {
+      // Arrange
+      when(() => mockRemoteDataSource.getScreeningById('doc-99'))
+          .thenAnswer((_) async => sampleScreening);
+
+      // Act
+      final result = await repository.getScreeningById('doc-99');
+
+      // Assert
+      expect(result, Right<Failure, ScreeningModel?>(sampleScreening));
     });
   });
 }

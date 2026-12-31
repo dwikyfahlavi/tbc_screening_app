@@ -5,11 +5,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/core/utils/screening_excel_exporter.dart';
+import 'package:tbc_screening_app/core/utils/screening_pdf_exporter.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
+import 'package:tbc_screening_app/presentation/widgets/dashboard/region_comparison_table.dart';
 import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_data_table.dart';
 import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_detail_drawer.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
@@ -58,8 +60,10 @@ class _DashboardPageState extends State<DashboardPage> {
     BuildContext context,
     ScreeningModel screening,
   ) async {
-    await Navigator.pushNamed(context, '/detailScreening',
-        arguments: screening);
+    final routeName = screening.id != null && screening.id!.isNotEmpty
+        ? '/screening/${screening.id}'
+        : '/detailScreening';
+    await Navigator.pushNamed(context, routeName, arguments: screening);
     if (!context.mounted) return;
     context.read<DashboardCubit>().initData();
   }
@@ -450,6 +454,29 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        if (user?.role == 'admin') ...[
+                          RegionComparisonTable(
+                            puskesmasRows: context
+                                .read<DashboardCubit>()
+                                .getRegionSummaries(state, byDesa: false),
+                            desaRows: context
+                                .read<DashboardCubit>()
+                                .getRegionSummaries(state, byDesa: true),
+                            onSelectPuskesmas: (puskName) {
+                              context
+                                  .read<DashboardCubit>()
+                                  .filterByPuskesmas(puskName);
+                            },
+                            onSelectDesa: (desaName, puskName) {
+                              final cubit = context.read<DashboardCubit>();
+                              if (puskName != null && puskName.isNotEmpty) {
+                                cubit.filterByPuskesmas(puskName);
+                              }
+                              cubit.filterByDesa(desaName);
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         // Side-by-side charts on Tablet/Desktop, stacked on Mobile
                         if (context.isTabletOrDesktop)
                           Row(
@@ -486,6 +513,51 @@ class _DashboardPageState extends State<DashboardPage> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.redAccent,
+                                    side: const BorderSide(
+                                      color: Colors.redAccent,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                      Icons.picture_as_pdf_outlined,
+                                      size: 18),
+                                  label: const Text(
+                                    'Export PDF',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  onPressed: () async {
+                                    if (screenings.isEmpty) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'Tidak ada data skrining untuk diekspor.'),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    await ScreeningPdfExporter
+                                        .printSummaryReportPdf(
+                                      screenings,
+                                      subtitle: [
+                                        if (state.selectedPuskesmas != null)
+                                          state.selectedPuskesmas!,
+                                        if (state.selectedDesa != null)
+                                          state.selectedDesa!,
+                                      ].join(' • '),
+                                    );
+                                  },
+                                ),
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFF2F6BFF),

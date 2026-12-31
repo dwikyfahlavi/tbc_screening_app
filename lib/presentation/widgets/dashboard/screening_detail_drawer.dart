@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:tbc_screening_app/core/utils/screening_pdf_exporter.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
@@ -281,6 +283,24 @@ class ScreeningDetailPanel extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (s.id != null && s.id!.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Salin Tautan',
+                    icon: const Icon(Icons.link_rounded, color: Colors.white),
+                    onPressed: () async {
+                      final link = kIsWeb
+                          ? '${Uri.base.origin}/#/screening/${s.id}'
+                          : '/screening/${s.id}';
+                      await Clipboard.setData(ClipboardData(text: link));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Tautan skrining disalin'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
                 IconButton(
                   tooltip: 'Tutup',
                   icon: const Icon(Icons.close, color: Colors.white),
@@ -296,16 +316,28 @@ class ScreeningDetailPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.summarize_outlined, size: 18),
-                    label: const Text('Ringkasan'),
+                    icon: const Icon(Icons.summarize_outlined, size: 17),
+                    label: const Text('Ringkasan',
+                        overflow: TextOverflow.ellipsis),
                     onPressed: () => showPrintableSummaryDialog(context, s),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                    label: const Text('PDF Rujukan',
+                        overflow: TextOverflow.ellipsis),
+                    onPressed: () =>
+                        ScreeningPdfExporter.printReferralPdf(s),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: ElevatedButton.icon(
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('Halaman Penuh'),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                    label: const Text('Detail',
+                        overflow: TextOverflow.ellipsis),
                     onPressed: onOpenFullDetail,
                   ),
                 ),

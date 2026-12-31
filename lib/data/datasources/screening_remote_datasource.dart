@@ -7,6 +7,7 @@ import 'firebase_service.dart';
 
 abstract class ScreeningRemoteDataSource {
   Future<Unit> saveScreeningData(ScreeningModel screeningData);
+  Future<ScreeningModel?> getScreeningById(String id);
   Future<Unit> updateScreeningStatus(String id, String status);
   Future<Unit> deleteScreening(String id);
   Stream<Map<String, dynamic>?> watchCurrentUserProfile();
@@ -27,6 +28,21 @@ class ScreeningRemoteDataSourceImpl implements ScreeningRemoteDataSource {
         .getUserCollection()
         .snapshots()
         .map((snapshot) => snapshot.data());
+  }
+
+  @override
+  Future<ScreeningModel?> getScreeningById(String id) async {
+    try {
+      final doc =
+          await firebaseService.getPublicCollection('screenings').doc(id).get();
+      final data = doc.data();
+      if (!doc.exists || data == null) return null;
+      return ScreeningModel.fromJson(data, doc.id);
+    } on FirebaseException catch (e) {
+      throw ServerFailure(message: e.message ?? 'Firebase error occurred');
+    } catch (e) {
+      throw ServerFailure(message: e.toString());
+    }
   }
 
   @override

@@ -5,7 +5,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:tbc_screening_app/data/datasources/screening_local_datasource.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/repositories/screening_repository.dart';
 import 'package:tbc_screening_app/data/repositories/settings_repository.dart';
@@ -38,6 +40,7 @@ late FirebaseAuth _auth;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
 
   _firebaseApp = await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
@@ -69,7 +72,11 @@ class MyApp extends StatelessWidget {
     final firebaseService = FirebaseService(firestore: _firestore, auth: _auth);
     final screeningRemoteDataSource =
         ScreeningRemoteDataSourceImpl(firebaseService);
-    final screeningRepository = ScreeningRepository(screeningRemoteDataSource);
+    final screeningLocalDataSource = ScreeningLocalDataSourceImpl();
+    final screeningRepository = ScreeningRepository(
+      screeningRemoteDataSource,
+      screeningLocalDataSource,
+    );
     final settingsRepository = SettingsRepository(firebaseService);
 
     return MultiRepositoryProvider(
@@ -204,7 +211,8 @@ class MyApp extends StatelessWidget {
           '/register': (context) => const RegisterPage(),
         },
         onGenerateRoute: (settings) {
-          if (settings.name == '/detailScreening') {
+          final name = settings.name ?? '';
+          if (name == '/detailScreening') {
             final args = settings.arguments;
             if (args is ScreeningModel) {
               return MaterialPageRoute<void>(
@@ -216,6 +224,26 @@ class MyApp extends StatelessWidget {
               settings: const RouteSettings(name: '/home'),
               builder: (_) => const HomePage(),
             );
+          }
+
+          final uri = Uri.tryParse(name);
+          if (uri != null &&
+              uri.pathSegments.length == 2 &&
+              uri.pathSegments.first == 'screening') {
+            final id = uri.pathSegments[1];
+            final args = settings.arguments;
+            if (args is ScreeningModel) {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => DetailScreeningPersonPage(screening: args),
+              );
+            }
+            if (id.isNotEmpty) {
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => DetailScreeningPersonPage(screeningId: id),
+              );
+            }
           }
           return null;
         },

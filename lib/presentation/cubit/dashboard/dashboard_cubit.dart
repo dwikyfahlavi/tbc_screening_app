@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
+import 'package:tbc_screening_app/data/models/region_summary_model.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
@@ -437,5 +438,86 @@ class DashboardCubit extends Cubit<DashboardState> {
       'Contact With Symptoms': contactWithSymptoms,
       'Contact Without Symptoms': contactWithoutSymptoms,
     };
+  }
+
+  /// Aggregates screening counts & targets per Puskesmas or per Desa for Admin comparison.
+  List<RegionSummaryRow> getRegionSummaries(
+    DashboardSuccess currentState, {
+    required bool byDesa,
+  }) {
+    final source = currentState.screeningData;
+    if (!byDesa) {
+      final puskList = currentState.listPuskesmas ?? [];
+      final Map<String, int> targets = {
+        for (final p in puskList)
+          if (p.name != null && p.name!.isNotEmpty)
+            p.name!: p.screeningTarget ?? 0,
+      };
+      final Map<String, List<ScreeningModel>> grouped = {
+        for (final name in targets.keys) name: <ScreeningModel>[],
+      };
+      for (final s in source) {
+        final key = (s.puskesmas == null || s.puskesmas!.isEmpty)
+            ? 'Tanpa Puskesmas'
+            : s.puskesmas!;
+        grouped.putIfAbsent(key, () => <ScreeningModel>[]).add(s);
+      }
+
+      return grouped.entries.map((entry) {
+        final items = entry.value;
+        return RegionSummaryRow(
+          name: entry.key,
+          totalScreened: items.length,
+          target: targets[entry.key] ?? 0,
+          suspectedCount: items.where((s) => s.suspectedTBC).length,
+          contactWithSymptomsCount:
+              items.where((s) => _hasContact(s) && _hasSymptoms(s)).length,
+        );
+      }).toList()
+        ..sort((a, b) => b.attainmentPercent.compareTo(a.attainmentPercent));
+    }
+
+    final desaList = currentState.listDesaInfo ?? [];
+    final Map<String, DesaModel> desaByName = {
+      for (final d in desaList)
+        if (d.name != null && d.name!.isNotEmpty) d.name!: d,
+    };
+    final Map<String, List<ScreeningModel>> grouped = {
+      for (final name in desaByName.keys) name: <ScreeningModel>[],
+    };
+    for (final s in source) {
+      final key = s.desa.isEmpty ? 'Tanpa Desa' : s.desa;
+      grouped.putIfAbsent(key, () => <ScreeningModel>[]).add(s);
+    }
+
+    return grouped.entries
+        .where((entry) {
+          if (currentState.selectedPuskesmas == null ||
+              currentState.selectedPuskesmas!.isEmpty) {
+            return true;
+          }
+          final meta = desaByName[entry.key];
+          if (meta != null) {
+            return meta.puskesmas == currentState.selectedPuskesmas;
+          }
+          return entry.value
+              .any((s) => s.puskesmas == currentState.selectedPuskesmas);
+        })
+        .map((entry) {
+          final items = entry.value;
+          final meta = desaByName[entry.key];
+          return RegionSummaryRow(
+            name: entry.key,
+            parentName: meta?.puskesmas ??
+                (items.isNotEmpty ? items.first.puskesmas : null),
+            totalScreened: items.length,
+            target: meta?.screeningTarget ?? 0,
+            suspectedCount: items.where((s) => s.suspectedTBC).length,
+            contactWithSymptomsCount:
+                items.where((s) => _hasContact(s) && _hasSymptoms(s)).length,
+          );
+        })
+        .toList()
+      ..sort((a, b) => b.attainmentPercent.compareTo(a.attainmentPercent));
   }
 }

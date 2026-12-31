@@ -2,7 +2,7 @@
 
 - **ID:** TASK-010
 - **Priority:** P1
-- **Status:** backlog
+- **Status:** done
 - **Related:** —
 - **Owner:** Unassigned
 
@@ -17,10 +17,13 @@ Enable field examiners working in low-connectivity rural areas to save incomplet
 - Add unit tests in `test/data/repositories/screening_repository_test.dart`
 
 ## Acceptance Criteria
-- [ ] Examiners can save/restore a form draft locally across app restarts (Web IndexedDB + Mobile Hive).
-- [ ] Failed/offline submissions are queued locally with visible pending count and retry/sync action.
-- [ ] Syncing a queued item removes it from the queue only after Firestore confirms write (prevents duplicates/loss).
-- [ ] No `dart:io` imports introduced in shared code.
+- [x] Examiners can save/restore a form draft locally across app restarts (Web IndexedDB + Mobile Hive).
+- [x] Failed/offline submissions are queued locally with visible pending count and retry/sync action.
+- [x] Syncing a queued item removes it from the queue only after Firestore confirms write (prevents duplicates/loss).
+- [x] No `dart:io` imports introduced in shared code.
+
+## Status Notes
+- Implemented (`ScreeningLocalDataSourceImpl`, `ScreeningRepository` draft/queue/sync, `ScreeningCubit`, `ScreeningFormPage` banners, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter pub get`

@@ -242,5 +242,29 @@ void main() {
         expect(state.activeScreenings.length, 3);
       },
     );
+
+    test('getRegionSummaries aggregates Puskesmas and Desa counts & targets',
+        () {
+      // Arrange
+      final cubit = DashboardCubit(firebaseService: mockFirebaseService);
+      final seeded = buildSeededState();
+
+      // Act
+      final puskRows = cubit.getRegionSummaries(seeded, byDesa: false);
+      final desaRows = cubit.getRegionSummaries(seeded, byDesa: true);
+
+      // Assert
+      expect(puskRows.length, 2);
+      final pkm1 = puskRows.firstWhere((r) => r.name == 'PKM 1');
+      expect(pkm1.totalScreened, 2);
+      expect(pkm1.target, 30);
+      expect(pkm1.suspectedCount, 1);
+      expect(pkm1.contactWithSymptomsCount, 1);
+
+      expect(desaRows.length, 3);
+      final desaA = desaRows.firstWhere((r) => r.name == 'Desa A');
+      expect(desaA.parentName, 'PKM 1');
+      expect(desaA.attainmentPercent, closeTo(10.0, 0.01));
+    });
   });
 }

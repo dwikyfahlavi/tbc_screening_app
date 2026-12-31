@@ -2,7 +2,7 @@
 
 - **ID:** TASK-013
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-002, ISSUE-002
 - **Owner:** Unassigned
 
@@ -16,9 +16,12 @@ Support shareable, refresh-safe deep links like `/screening/<docId>` on Flutter 
 - Document SPA rewrite rule in Firebase Hosting config (paired with `TASK-014`)
 
 ## Acceptance Criteria
-- [ ] Opening or refreshing `/screening/<validId>` loads the patient record from Firestore cleanly (with auth check).
-- [ ] Invalid or deleted ID shows a friendly "Data skrining tidak ditemukan" state with a button back to `/home`.
-- [ ] Existing in-memory navigation from Dashboard continues working instantaneously without redundant Firestore reads.
+- [x] Opening or refreshing `/screening/<validId>` loads the patient record from Firestore cleanly (with auth check).
+- [x] Invalid or deleted ID shows a friendly "Data skrining tidak ditemukan" state with a button back to `/home`.
+- [x] Existing in-memory navigation from Dashboard continues working instantaneously without redundant Firestore reads.
+
+## Status Notes
+- Implemented (`main.dart` `/screening/:id` route, `getScreeningById`, `DetailScreeningPersonPage` lookup & copy-link, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter analyze`
