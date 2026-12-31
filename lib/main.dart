@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/repositories/screening_repository.dart';
+import 'package:tbc_screening_app/data/repositories/settings_repository.dart';
 import 'package:tbc_screening_app/firebase_options.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_cubit.dart';
@@ -69,10 +70,17 @@ class MyApp extends StatelessWidget {
     final screeningRemoteDataSource =
         ScreeningRemoteDataSourceImpl(firebaseService);
     final screeningRepository = ScreeningRepository(screeningRemoteDataSource);
-    // Directly use the repository in Cubit, no separate use case for save
-    // as the domain layer is removed.
+    final settingsRepository = SettingsRepository(firebaseService);
 
-    return MultiBlocProvider(
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<FirebaseService>.value(value: firebaseService),
+        RepositoryProvider<ScreeningRepository>.value(
+          value: screeningRepository,
+        ),
+        RepositoryProvider<SettingsRepository>.value(value: settingsRepository),
+      ],
+      child: MultiBlocProvider(
       providers: [
         BlocProvider(
           create: (context) =>
@@ -176,7 +184,7 @@ class MyApp extends StatelessWidget {
           ),
           textButtonTheme: TextButtonThemeData(
             style: TextButton.styleFrom(
-              backgroundColor: Colors.blue, // Text color for TextButton
+              foregroundColor: Colors.blueAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8.0),
               ),
@@ -211,6 +219,7 @@ class MyApp extends StatelessWidget {
           }
           return null;
         },
+      ),
       ),
     );
   }

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 
 class SplashScreenPage extends StatefulWidget {
   const SplashScreenPage({super.key});
@@ -31,8 +33,11 @@ class _SplashScreenPageState extends State<SplashScreenPage> {
     if (!mounted) return;
 
     // Listen to authentication state changes once and cancel after routing
-    _authSubscription =
-        FirebaseAuth.instance.authStateChanges().listen((User? user) {
+    _authSubscription = context
+        .read<FirebaseService>()
+        .auth
+        .authStateChanges()
+        .listen((User? user) {
       if (!mounted) return;
       _authSubscription?.cancel();
       _authSubscription = null;

@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-003
 - **Priority:** P1
-- **Status:** resolved (pending local verification)
+- **Status:** resolved
 - **Related:** TASK-002, TASK-007
 - **Discovered During:** Lifecycle & State Audit
 

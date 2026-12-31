@@ -216,7 +216,6 @@ class _LoginPageState extends State<LoginPage> {
                               'Register',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Colors.white,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

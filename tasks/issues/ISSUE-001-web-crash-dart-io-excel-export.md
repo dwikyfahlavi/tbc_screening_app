@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-001
 - **Priority:** P0
-- **Status:** resolved (pending local verification)
+- **Status:** resolved
 - **Related:** TASK-001
 - **Discovered During:** Initial Web Readiness Audit
 

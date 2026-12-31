@@ -1,13 +1,14 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
+import 'package:tbc_screening_app/presentation/cubit/login/login_cubit.dart';
 import 'package:tbc_screening_app/presentation/pages/dashboard_page.dart';
 import 'package:tbc_screening_app/presentation/pages/education_page.dart';
 import 'package:tbc_screening_app/presentation/pages/screening_form_page.dart';
 import 'package:tbc_screening_app/presentation/pages/settings_page.dart';
+import 'package:tbc_screening_app/presentation/widgets/settings/settings_dialogs.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -69,27 +70,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Konfirmasi Logout'),
-        content: const Text('Apakah Anda yakin ingin logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal', style: TextStyle(color: Colors.white)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Logout', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true) return;
-    await FirebaseAuth.instance.signOut();
+    final confirm = await LogoutConfirmationDialog.show(context);
+    if (!confirm || !context.mounted) return;
+    await context.read<LoginCubit>().signOut();
     if (!context.mounted) return;
     Navigator.of(context).pushReplacementNamed('/login');
   }

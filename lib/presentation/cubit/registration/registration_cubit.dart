@@ -24,7 +24,7 @@ class RegistrationCubit extends Cubit<RegistrationState> {
       final querySnapshot =
           await firebaseService.getPublicCollection('puskesmas').get();
       final puskesmasList = querySnapshot.docs
-          .map((doc) => PuskesmasModel.fromJson(doc.data()))
+          .map((doc) => PuskesmasModel.fromJson(doc.data(), doc.id))
           .toList();
 
       emit(RegistrationPuskesmasLoaded(puskesmasList: puskesmasList));
@@ -39,12 +39,12 @@ class RegistrationCubit extends Cubit<RegistrationState> {
     final currentState = state;
     if (currentState is! RegistrationPuskesmasLoaded) return;
 
-    // Emit loading state for desa dropdown
     emit(currentState.copyWith(
       selectedPuskesmas: puskesmasName,
       desaList: [],
       isLoadingDesa: true,
       clearSelectedDesa: true,
+      clearSubmitError: true,
     ));
 
     try {
@@ -54,7 +54,7 @@ class RegistrationCubit extends Cubit<RegistrationState> {
           .get();
 
       final desaList = querySnapshot.docs
-          .map((doc) => DesaModel.fromJson(doc.data()))
+          .map((doc) => DesaModel.fromJson({'id': doc.id, ...doc.data()}))
           .toList();
 
       final updatedState = state;
@@ -73,6 +73,77 @@ class RegistrationCubit extends Cubit<RegistrationState> {
     final currentState = state;
     if (currentState is! RegistrationPuskesmasLoaded) return;
 
-    emit(currentState.copyWith(selectedDesa: desaName));
+    emit(currentState.copyWith(
+      selectedDesa: desaName,
+      clearSubmitError: true,
+    ));
+  }
+
+  /// Registers a new examiner account in Firebase Auth and creates their
+  /// corresponding profile document in Firestore.
+  Future<void> registerUser({
+    required String name,
+    required String email,
+    required String password,
+    required String phone,
+  }) async {
+    final currentState = state;
+    if (currentState is! RegistrationPuskesmasLoaded) return;
+
+    final selectedPuskesmas = currentState.selectedPuskesmas;
+    final selectedDesa = currentState.selectedDesa;
+    if (selectedPuskesmas == null || selectedDesa == null) {
+      emit(currentState.copyWith(
+        submitError: 'Pilih Puskesmas dan Desa terlebih dahulu.',
+      ));
+      return;
+    }
+
+    emit(currentState.copyWith(
+      isSubmitting: true,
+      clearSubmitError: true,
+      isRegistered: false,
+    ));
+
+    try {
+      final credential =
+          await firebaseService.auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+
+      final uid = credential.user?.uid;
+      if (uid == null) {
+        throw StateError('Gagal mendapatkan ID pengguna.');
+      }
+
+      await firebaseService.getPublicCollection('users').doc(uid).set({
+        'name': name.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'puskesmas': selectedPuskesmas,
+        'alamat': selectedDesa,
+        'role': 'examiner',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      final latest = state;
+      if (latest is! RegistrationPuskesmasLoaded) return;
+      emit(latest.copyWith(isSubmitting: false, isRegistered: true));
+    } on FirebaseAuthException catch (e) {
+      final latest = state;
+      if (latest is! RegistrationPuskesmasLoaded) return;
+      emit(latest.copyWith(
+        isSubmitting: false,
+        submitError: e.message ?? 'Registrasi gagal.',
+      ));
+    } catch (e) {
+      final latest = state;
+      if (latest is! RegistrationPuskesmasLoaded) return;
+      emit(latest.copyWith(
+        isSubmitting: false,
+        submitError: 'Terjadi kesalahan. Silakan coba lagi.',
+      ));
+    }
   }
 }

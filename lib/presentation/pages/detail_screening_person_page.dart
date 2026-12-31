@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +6,7 @@ import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
+import 'package:tbc_screening_app/presentation/cubit/screening_cubit.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class DetailScreeningPersonPage extends StatefulWidget {
@@ -28,14 +28,13 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration.zero, () async {
-      await context.read<DashboardCubit>().fetchUserData().then((value) {
-        if (value != null) {
-          setState(() {
-            userModel = value;
-            status = widget.screening.status;
-          });
-        }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final value = await context.read<DashboardCubit>().fetchUserData();
+      if (!mounted || value == null) return;
+      setState(() {
+        userModel = value;
+        status = widget.screening.status;
       });
     });
   }
@@ -187,8 +186,7 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                             children: [
                               TextButton(
                                 onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Batal',
-                                    style: TextStyle(color: Colors.white)),
+                                child: const Text('Batal'),
                               ),
                               const SizedBox(width: 12),
                               ElevatedButton(
@@ -206,18 +204,32 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                     ),
                   ),
                 );
-                if (confirm == true) {
-                  await FirebaseFirestore.instance
-                      .collection('screenings')
-                      .doc(widget.screening.id)
-                      .delete();
-                  if (mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Data skrining berhasil dihapus')),
-                    );
-                  }
+                if (confirm == true && widget.screening.id != null) {
+                  if (!context.mounted) return;
+                  final result = await context
+                      .read<ScreeningCubit>()
+                      .deleteScreening(widget.screening.id!);
+                  if (!mounted) return;
+                  result.fold(
+                    (failure) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Gagal menghapus: ${failure.properties.first}',
+                          ),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                    },
+                    (_) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Data skrining berhasil dihapus'),
+                        ),
+                      );
+                    },
+                  );
                 }
               },
             ),
@@ -596,36 +608,32 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                                           MainAxisAlignment.end,
                                                       children: [
                                                         TextButton(
-                                                          style: TextButton
-                                                              .styleFrom(
-                                                            backgroundColor:
-                                                                Colors.red,
-                                                          ),
                                                           onPressed: () =>
                                                               Navigator.pop(
                                                                   dialogContext),
                                                           child: const Text(
                                                             'Batal',
-                                                            style: TextStyle(
-                                                                color: Colors
-                                                                    .white),
                                                           ),
                                                         ),
                                                         const SizedBox(
                                                             width: 12),
                                                         ElevatedButton(
                                                           onPressed: () async {
-                                                            await FirebaseFirestore
-                                                                .instance
-                                                                .collection(
-                                                                    'screenings')
-                                                                .doc(widget
-                                                                    .screening
-                                                                    .id)
-                                                                .update({
-                                                              'status':
-                                                                  newStatus
-                                                            });
+                                                            final screeningId =
+                                                                widget.screening
+                                                                    .id;
+                                                            if (screeningId ==
+                                                                null) {
+                                                              return;
+                                                            }
+                                                            final result =
+                                                                await context
+                                                                    .read<
+                                                                        ScreeningCubit>()
+                                                                    .updateScreeningStatus(
+                                                                      screeningId,
+                                                                      newStatus,
+                                                                    );
                                                             if (!dialogContext
                                                                 .mounted) {
                                                               return;
@@ -635,18 +643,39 @@ class _DetailScreeningPersonPageState extends State<DetailScreeningPersonPage> {
                                                             if (!mounted) {
                                                               return;
                                                             }
-                                                            ScaffoldMessenger
-                                                                    .of(context)
-                                                                .showSnackBar(
-                                                              const SnackBar(
-                                                                content: Text(
-                                                                    'Status berhasil diperbarui'),
-                                                              ),
+                                                            result.fold(
+                                                              (failure) {
+                                                                ScaffoldMessenger.of(
+                                                                        context)
+                                                                    .showSnackBar(
+                                                                  SnackBar(
+                                                                    content:
+                                                                        Text(
+                                                                      'Gagal memperbarui status: ${failure.properties.first}',
+                                                                    ),
+                                                                    backgroundColor:
+                                                                        Colors
+                                                                            .redAccent,
+                                                                  ),
+                                                                );
+                                                              },
+                                                              (_) {
+                                                                ScaffoldMessenger.of(
+                                                                        context)
+                                                                    .showSnackBar(
+                                                                  const SnackBar(
+                                                                    content:
+                                                                        Text(
+                                                                      'Status berhasil diperbarui',
+                                                                    ),
+                                                                  ),
+                                                                );
+                                                                setState(() {
+                                                                  status =
+                                                                      newStatus;
+                                                                });
+                                                              },
                                                             );
-                                                            setState(() {
-                                                              status =
-                                                                  newStatus;
-                                                            });
                                                           },
                                                           child: const Text(
                                                               'Simpan'),

@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-007
 - **Priority:** P2
-- **Status:** resolved (pending local verification)
+- **Status:** resolved
 - **Related:** TASK-007
 - **Discovered During:** Quality Gate Audit
 

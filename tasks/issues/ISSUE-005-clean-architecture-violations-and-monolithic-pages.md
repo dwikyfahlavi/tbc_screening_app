@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-005
 - **Priority:** P2
-- **Status:** partially resolved
+- **Status:** resolved (pending local verification)
 - **Related:** TASK-007
 - **Discovered During:** Architecture & Code Quality Audit
 
@@ -21,6 +21,6 @@
 Harder to test, fragile on Web/Desktop, risk of runtime crashes after async gaps, and noisy production logs.
 
 ## Remediation
-Resolved in [TASK-004](../done/TASK-004-responsive-pages-form-detail-edu-settings.md) and [TASK-007](../done/TASK-007-architecture-cleanup-and-tests.md): items #2 (constructor injection in `DashboardCubit`/`EducationCubit`), #4 (`context.mounted` guards), #5 (`print()` removed), #6 (safe state type check after `await`), #7 (`FirebaseException` + generic catch in `ScreeningRepository`), and #8 (`MediaQuery.width / 1.5` replaced with `Expanded`).
-
-Remaining optional refactoring: item #1 (moving direct Firestore/Auth CRUD out of `settings_page.dart`, `detail_screening_person_page.dart`, and `register_page.dart`), item #3 (splitting monolithic page files into smaller section widgets), and item #9 (revising global blue `TextButton` background theme).
+All 9 items are now resolved:
+- Items #2, #4, #5, #6, #7, #8 resolved in [TASK-004](../done/TASK-004-responsive-pages-form-detail-edu-settings.md) and [TASK-007](../done/TASK-007-architecture-cleanup-and-tests.md).
+- Items #1 (direct Firebase calls removed from all presentation pages via `SettingsRepository`, `ScreeningRepository`/`ScreeningCubit`, `RegistrationCubit`, `LoginCubit`, and `FirebaseService`), #3 (`screening_form_page.dart` and `settings_page.dart` decomposed into `screening_calculator.dart`, `screening_form_widgets.dart`, and `settings_dialogs.dart` with full controller disposal), and #9 (global `TextButtonThemeData` fixed to `foregroundColor: Colors.blueAccent`) resolved in [TASK-015](../done/TASK-015-resolve-issue-005-clean-arch-and-theme.md).

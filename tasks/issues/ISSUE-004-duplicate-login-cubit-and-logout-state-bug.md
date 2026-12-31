@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-004
 - **Priority:** P1
-- **Status:** resolved (pending local verification)
+- **Status:** resolved
 - **Related:** TASK-007
 - **Discovered During:** BLoC State Management Audit
 

@@ -21,7 +21,8 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 | [TASK-003](done/TASK-003-responsive-design-system-and-nav.md) | P1 | Responsive Design System, Adaptive Nav Shell & Auth Screens | — |
 | [TASK-004](done/TASK-004-responsive-pages-form-detail-edu-settings.md) | P1 | Responsive Screening Form, Detail, Education & Settings Pages | ISSUE-008 (audit finding) |
 | [TASK-005](done/TASK-005-web-enhanced-dashboard.md) | P1 | Web-Enhanced Dashboard (Search, Filters, Table, Master-Detail, CSV/Print) | — |
-| [TASK-007](done/TASK-007-architecture-cleanup-and-tests.md) | P2 | Architecture Cleanup, Lifecycle Fixes & Automated Tests | ISSUE-003, ISSUE-004, ISSUE-005 (partial), ISSUE-007, ISSUE-008 |
+| [TASK-007](done/TASK-007-architecture-cleanup-and-tests.md) | P2 | Architecture Cleanup, Lifecycle Fixes & Automated Tests | ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-007, ISSUE-008 |
+| [TASK-015](done/TASK-015-resolve-issue-005-clean-arch-and-theme.md) | P2 | Resolve ISSUE-005 (Clean Architecture, Modularity & Theme Fix) | ISSUE-005 (resolved, pending verify) |
 
 ## Backlog Tasks
 
@@ -39,18 +40,18 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 
 | ID | Priority | Summary | Remediation Task |
 | --- | --- | --- | --- |
-| [ISSUE-001](issues/ISSUE-001-web-crash-dart-io-excel-export.md) | P0 | `dart:io`, `path_provider`, `open_file` in `dashboard_page.dart` break Web | TASK-001 (done — pending verify) |
-| [ISSUE-002](issues/ISSUE-002-web-routing-null-cast-detail-page.md) | P0 | Force-cast route arguments on `/detailScreening` crash on Web refresh | TASK-002 (done — pending verify) |
-| [ISSUE-003](issues/ISSUE-003-stream-leaks-and-premature-dashboard-init.md) | P1 | Uncancelled streams & premature `DashboardCubit.initData()` before auth | TASK-002, TASK-007 (done — pending verify) |
-| [ISSUE-004](issues/ISSUE-004-duplicate-login-cubit-and-logout-state-bug.md) | P1 | Duplicate `LoginCubit` in `login_page.dart` & `signOut()` emits `LoginSuccess` | TASK-007 (done — pending verify) |
-| [ISSUE-005](issues/ISSUE-005-clean-architecture-violations-and-monolithic-pages.md) | P2 | Direct Firebase in UI, monolithic pages, unsafe async context & casts, `print()` | TASK-007 (partially resolved) |
-| [ISSUE-007](issues/ISSUE-007-missing-automated-tests.md) | P2 | Zero unit tests for Cubits/Repositories/Exporters | TASK-007 (done — pending verify) |
-| [ISSUE-008](issues/ISSUE-008-duplicate-dropdown-values-anak-form.md) | P1 | Duplicate `DropdownMenuItem` values (`3` and `1`) in pediatric TB form crash selection | TASK-007 (done — pending verify) |
+| [ISSUE-001](issues/ISSUE-001-web-crash-dart-io-excel-export.md) | P0 | `dart:io`, `path_provider`, `open_file` in `dashboard_page.dart` break Web | Resolved (TASK-001) |
+| [ISSUE-002](issues/ISSUE-002-web-routing-null-cast-detail-page.md) | P0 | Force-cast route arguments on `/detailScreening` crash on Web refresh | Resolved (TASK-002) |
+| [ISSUE-003](issues/ISSUE-003-stream-leaks-and-premature-dashboard-init.md) | P1 | Uncancelled streams & premature `DashboardCubit.initData()` before auth | Resolved (TASK-002, TASK-007) |
+| [ISSUE-004](issues/ISSUE-004-duplicate-login-cubit-and-logout-state-bug.md) | P1 | Duplicate `LoginCubit` in `login_page.dart` & `signOut()` emits `LoginSuccess` | Resolved (TASK-007) |
+| [ISSUE-005](issues/ISSUE-005-clean-architecture-violations-and-monolithic-pages.md) | P2 | Direct Firebase in UI, monolithic pages, unsafe async context & casts, `print()` | Resolved (TASK-015 — pending verify) |
+| [ISSUE-007](issues/ISSUE-007-missing-automated-tests.md) | P2 | Zero unit tests for Cubits/Repositories/Exporters | Resolved (TASK-007, TASK-015) |
+| [ISSUE-008](issues/ISSUE-008-duplicate-dropdown-values-anak-form.md) | P1 | Duplicate `DropdownMenuItem` values (`3` and `1`) in pediatric TB form crash selection | Resolved (TASK-007) |
 
 ## Recommended Execution Order
 
-1. ~~**Unblock Web:** `TASK-001` → `TASK-002`~~ *(Done — pending local verification)*
-2. ~~**Responsive Foundation:** `TASK-003` → `TASK-004`~~ *(Done — pending local verification)*
-3. ~~**Web Productivity Features:** `TASK-005`~~ *(Done — pending local verification)*
-4. ~~**Hardening & Tests:** `TASK-007`~~ *(Done — pending local verification)*
+1. ~~**Unblock Web:** `TASK-001` → `TASK-002`~~ *(Done — verified on Web)*
+2. ~~**Responsive Foundation:** `TASK-003` → `TASK-004`~~ *(Done — verified on Web)*
+3. ~~**Web Productivity Features:** `TASK-005`~~ *(Done — verified on Web)*
+4. ~~**Hardening & Tests:** `TASK-007` → `TASK-015`~~ *(Done — all audit issues resolved)*
 5. **Next Enhancements:** `TASK-010` (offline Hive drafts) or `TASK-008`–`TASK-014` as prioritized.

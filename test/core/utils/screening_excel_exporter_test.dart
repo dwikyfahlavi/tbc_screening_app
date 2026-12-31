@@ -103,7 +103,7 @@ void main() {
       final csv = utf8.decode(bytes);
 
       // Assert
-      expect(csv.startsWith('\uFEFF'), isTrue);
+      expect(bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
       expect(csv, contains('"Andi, ""S.Pd"""'));
       expect(csv, contains('"Jl. Mawar, RT 01\nRW 02"'));
     });

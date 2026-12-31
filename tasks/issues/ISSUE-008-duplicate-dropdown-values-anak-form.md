@@ -2,7 +2,7 @@
 
 - **ID:** ISSUE-008
 - **Priority:** P1
-- **Status:** resolved (pending local verification)
+- **Status:** resolved
 - **Related:** TASK-007
 - **Discovered During:** TASK-004 Responsive Refactor Audit
 

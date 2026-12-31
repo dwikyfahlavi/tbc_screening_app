@@ -100,4 +100,62 @@ void main() {
       expect(result.isLeft(), isTrue);
     });
   });
+
+  group('ScreeningRepository.updateScreeningStatus', () {
+    test('returns Right(unit) when update succeeds', () async {
+      // Arrange
+      when(() => mockRemoteDataSource.updateScreeningStatus('doc-1', 'Dirujuk'))
+          .thenAnswer((_) async => unit);
+
+      // Act
+      final result = await repository.updateScreeningStatus('doc-1', 'Dirujuk');
+
+      // Assert
+      expect(result, const Right<Failure, Unit>(unit));
+      verify(() => mockRemoteDataSource.updateScreeningStatus('doc-1', 'Dirujuk'))
+          .called(1);
+    });
+
+    test('maps ServerFailure to Left(ServerFailure)', () async {
+      // Arrange
+      when(() => mockRemoteDataSource.updateScreeningStatus('doc-1', 'Dirujuk'))
+          .thenThrow(ServerFailure(message: 'Update failed'));
+
+      // Act
+      final result = await repository.updateScreeningStatus('doc-1', 'Dirujuk');
+
+      // Assert
+      expect(
+        result,
+        Left<Failure, Unit>(ServerFailure(message: 'Update failed')),
+      );
+    });
+  });
+
+  group('ScreeningRepository.deleteScreening', () {
+    test('returns Right(unit) when delete succeeds', () async {
+      // Arrange
+      when(() => mockRemoteDataSource.deleteScreening('doc-1'))
+          .thenAnswer((_) async => unit);
+
+      // Act
+      final result = await repository.deleteScreening('doc-1');
+
+      // Assert
+      expect(result, const Right<Failure, Unit>(unit));
+      verify(() => mockRemoteDataSource.deleteScreening('doc-1')).called(1);
+    });
+
+    test('maps unexpected Exception to Left(ServerFailure)', () async {
+      // Arrange
+      when(() => mockRemoteDataSource.deleteScreening('doc-1'))
+          .thenThrow(Exception('Delete failed'));
+
+      // Act
+      final result = await repository.deleteScreening('doc-1');
+
+      // Assert
+      expect(result.isLeft(), isTrue);
+    });
+  });
 }

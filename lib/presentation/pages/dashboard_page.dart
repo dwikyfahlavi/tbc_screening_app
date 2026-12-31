@@ -76,7 +76,8 @@ class _DashboardPageState extends State<DashboardPage> {
   }) async {
     if (screenings.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak ada data skrining untuk diekspor.')),
+        const SnackBar(
+            content: Text('Tidak ada data skrining untuk diekspor.')),
       );
       return;
     }
@@ -282,8 +283,8 @@ class _DashboardPageState extends State<DashboardPage> {
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                    horizontalPad, 20, horizontalPad, 0),
+                padding:
+                    EdgeInsets.fromLTRB(horizontalPad, 20, horizontalPad, 0),
                 sliver: SliverToBoxAdapter(
                   child: ResponsiveContainer(
                     maxWidth: Responsive.dashboardMaxWidth,
@@ -307,9 +308,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           },
                           onClearSearch: () {
                             _searchController.clear();
-                            context
-                                .read<DashboardCubit>()
-                                .searchScreenings('');
+                            context.read<DashboardCubit>().searchScreenings('');
                           },
                           onPickDateRange: () =>
                               _pickDateRange(context, state.dateRange),
@@ -563,8 +562,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 )
               else if (context.isDesktop)
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                      horizontalPad, 0, horizontalPad, 32),
+                  padding:
+                      EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 32),
                   sliver: SliverToBoxAdapter(
                     child: ResponsiveContainer(
                       maxWidth: Responsive.dashboardMaxWidth,
@@ -593,8 +592,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 )
               else
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                      horizontalPad, 0, horizontalPad, 28),
+                  padding:
+                      EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 28),
                   sliver: SliverList.builder(
                     itemCount: screenings.length,
                     itemBuilder: (context, index) {
@@ -660,7 +659,7 @@ class _FilterToolbarCard extends StatelessWidget {
         ? 'Filter Tanggal'
         : '${shortDateFmt.format(activeRange.start)} – ${shortDateFmt.format(activeRange.end)}';
 
-    final statusItems = const [
+    const statusItems = [
       (ScreeningStatusFilter.all, 'Semua', Color(0xFF2F6BFF)),
       (ScreeningStatusFilter.suspected, 'Suspek TBC', Colors.redAccent),
       (ScreeningStatusFilter.safe, 'Aman', Colors.green),
@@ -771,9 +770,7 @@ class _FilterToolbarCard extends StatelessWidget {
                               )),
                     ],
                     onChanged: (value) {
-                      context
-                          .read<DashboardCubit>()
-                          .filterByPuskesmas(value);
+                      context.read<DashboardCubit>().filterByPuskesmas(value);
                     },
                   ),
                   DropdownButtonFormField<String>(
@@ -832,12 +829,12 @@ class _FilterToolbarCard extends StatelessWidget {
                     selectedColor: color.withOpacity(0.15),
                     backgroundColor: const Color(0xFFF6F8FB),
                     side: BorderSide(
-                      color: selected ? color : Colors.blueGrey.withOpacity(0.2),
+                      color:
+                          selected ? color : Colors.blueGrey.withOpacity(0.2),
                     ),
                     labelStyle: TextStyle(
                       fontSize: 12,
-                      fontWeight:
-                          selected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w500,
                       color: selected ? color : Colors.blueGrey.shade700,
                     ),
                     onSelected: (_) {

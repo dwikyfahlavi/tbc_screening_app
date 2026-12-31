@@ -20,6 +20,9 @@ class RegistrationPuskesmasLoaded extends RegistrationState {
   final List<DesaModel> desaList;
   final String? selectedDesa;
   final bool isLoadingDesa;
+  final bool isSubmitting;
+  final String? submitError;
+  final bool isRegistered;
 
   const RegistrationPuskesmasLoaded({
     required this.puskesmasList,
@@ -27,6 +30,9 @@ class RegistrationPuskesmasLoaded extends RegistrationState {
     this.desaList = const [],
     this.selectedDesa,
     this.isLoadingDesa = false,
+    this.isSubmitting = false,
+    this.submitError,
+    this.isRegistered = false,
   });
 
   RegistrationPuskesmasLoaded copyWith({
@@ -35,7 +41,11 @@ class RegistrationPuskesmasLoaded extends RegistrationState {
     List<DesaModel>? desaList,
     String? selectedDesa,
     bool? isLoadingDesa,
+    bool? isSubmitting,
+    String? submitError,
+    bool? isRegistered,
     bool clearSelectedDesa = false,
+    bool clearSubmitError = false,
   }) {
     return RegistrationPuskesmasLoaded(
       puskesmasList: puskesmasList ?? this.puskesmasList,
@@ -44,6 +54,9 @@ class RegistrationPuskesmasLoaded extends RegistrationState {
       selectedDesa:
           clearSelectedDesa ? null : (selectedDesa ?? this.selectedDesa),
       isLoadingDesa: isLoadingDesa ?? this.isLoadingDesa,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
+      submitError: clearSubmitError ? null : (submitError ?? this.submitError),
+      isRegistered: isRegistered ?? this.isRegistered,
     );
   }
 
@@ -54,6 +67,9 @@ class RegistrationPuskesmasLoaded extends RegistrationState {
         desaList,
         selectedDesa,
         isLoadingDesa,
+        isSubmitting,
+        submitError,
+        isRegistered,
       ];
 }
 

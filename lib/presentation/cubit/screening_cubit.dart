@@ -1,24 +1,38 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tbc_screening_app/core/error/failures.dart';
+import 'package:tbc_screening_app/data/models/screening_model.dart';
 import 'package:tbc_screening_app/data/repositories/screening_repository.dart';
 
-import '../../data/models/screening_model.dart'; // Now using ScreeningModel directly
 import 'screening_state.dart';
 
 class ScreeningCubit extends Cubit<ScreeningState> {
-  // Directly use the repository
   final ScreeningRepository repository;
 
-  ScreeningCubit(this.repository)
-      : super(ScreeningInitial()); // Constructor now takes ScreeningRepository
+  ScreeningCubit(this.repository) : super(ScreeningInitial());
 
-  // Accepts ScreeningModel directly
+  String get currentUserId => repository.currentUserId;
+
+  Stream<Map<String, dynamic>?> watchCurrentUserProfile() =>
+      repository.watchCurrentUserProfile();
+
   Future<void> submitScreeningForm(ScreeningModel screeningData) async {
     emit(ScreeningLoading());
-    final result = await repository
-        .saveScreeningData(screeningData); // Call repository directly
+    final result = await repository.saveScreeningData(screeningData);
     result.fold(
       (failure) => emit(ScreeningError(failure.properties.first.toString())),
       (_) => emit(ScreeningSuccess()),
     );
+  }
+
+  Future<Either<Failure, Unit>> updateScreeningStatus(
+    String id,
+    String status,
+  ) {
+    return repository.updateScreeningStatus(id, status);
+  }
+
+  Future<Either<Failure, Unit>> deleteScreening(String id) {
+    return repository.deleteScreening(id);
   }
 }
