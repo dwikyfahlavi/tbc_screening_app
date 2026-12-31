@@ -9,6 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:tbc_screening_app/data/datasources/screening_local_datasource.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
+import 'package:tbc_screening_app/data/repositories/admin_repository.dart';
 import 'package:tbc_screening_app/data/repositories/screening_repository.dart';
 import 'package:tbc_screening_app/data/repositories/settings_repository.dart';
 import 'package:tbc_screening_app/firebase_options.dart';
@@ -78,6 +79,7 @@ class MyApp extends StatelessWidget {
       screeningLocalDataSource,
     );
     final settingsRepository = SettingsRepository(firebaseService);
+    final adminRepository = AdminRepository(firebaseService);
 
     return MultiRepositoryProvider(
       providers: [
@@ -86,6 +88,7 @@ class MyApp extends StatelessWidget {
           value: screeningRepository,
         ),
         RepositoryProvider<SettingsRepository>.value(value: settingsRepository),
+        RepositoryProvider<AdminRepository>.value(value: adminRepository),
       ],
       child: MultiBlocProvider(
       providers: [

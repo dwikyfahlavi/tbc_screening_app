@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
+import 'package:tbc_screening_app/data/models/tb_info_model.dart';
+import 'package:tbc_screening_app/data/repositories/admin_repository.dart';
+import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
+import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/education/education_state.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
+import 'package:tbc_screening_app/presentation/widgets/settings/settings_dialogs.dart';
 
 class EducationPage extends StatefulWidget {
   const EducationPage({super.key});
@@ -71,8 +76,78 @@ class _EducationTabContent extends StatelessWidget {
 
   const _EducationTabContent({required this.tabType});
 
+  Future<void> _editSection(BuildContext context, TbInfo section) async {
+    final repo = context.read<AdminRepository>();
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (_) => EditTbInfoDialog(repository: repo, item: section),
+    );
+    if (updated == true && context.mounted) {
+      context.read<EducationCubit>().fetchTbInfo();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informasi TB berhasil diperbarui!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteSection(BuildContext context, TbInfo section) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ResponsiveDialog(
+        maxWidth: 420,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Hapus Informasi TB',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Text('Apakah Anda yakin ingin menghapus "${section.title}"?'),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.redAccent,
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: const Text('Hapus'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    await context.read<AdminRepository>().deleteTbInfo(section.id);
+    if (!context.mounted) return;
+    context.read<EducationCubit>().fetchTbInfo();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Informasi TB berhasil dihapus.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final dashState = context.watch<DashboardCubit>().state;
+    final isAdmin =
+        dashState is DashboardSuccess && dashState.user?.role == 'admin';
+
     return BlocBuilder<EducationCubit, EducationState>(
       builder: (context, state) {
         if (state is EducationInitial) {
@@ -93,8 +168,11 @@ class _EducationTabContent extends StatelessWidget {
           }
 
           final cards = List<Widget>.generate(filteredSections.length, (index) {
-            final section = filteredSections[index];
+            final section = filteredSections[index] as TbInfo;
             return _buildSection(
+              context: context,
+              section: section,
+              isAdmin: isAdmin,
               number: '${index + 1}',
               title: section.title,
               content: section.content is List
@@ -236,6 +314,9 @@ class _EducationTabContent extends StatelessWidget {
   }
 
   Widget _buildSection({
+    required BuildContext context,
+    required TbInfo section,
+    required bool isAdmin,
     required String number,
     required String title,
     required Widget content,
@@ -285,6 +366,20 @@ class _EducationTabContent extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isAdmin) ...[
+                  IconButton(
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit_outlined,
+                        size: 19, color: Colors.blueAccent),
+                    onPressed: () => _editSection(context, section),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus',
+                    icon: const Icon(Icons.delete_outline,
+                        size: 19, color: Colors.redAccent),
+                    onPressed: () => _deleteSection(context, section),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 12),

@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
+import 'package:tbc_screening_app/data/models/tb_info_model.dart';
+import 'package:tbc_screening_app/data/models/user_model.dart';
+import 'package:tbc_screening_app/data/repositories/admin_repository.dart';
 import 'package:tbc_screening_app/data/repositories/settings_repository.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -795,6 +798,445 @@ class LogoutConfirmationDialog extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dialog for editing an existing TB education item (`basic` or `faq`).
+class EditTbInfoDialog extends StatefulWidget {
+  final AdminRepository repository;
+  final TbInfo item;
+
+  const EditTbInfoDialog({
+    super.key,
+    required this.repository,
+    required this.item,
+  });
+
+  @override
+  State<EditTbInfoDialog> createState() => _EditTbInfoDialogState();
+}
+
+class _EditTbInfoDialogState extends State<EditTbInfoDialog> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _contentController;
+  late final TextEditingController _imageUrlController;
+  late String _contentType;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.item.title);
+    final raw = widget.item.content is List
+        ? (widget.item.content as List).join('\n')
+        : (widget.item.content?.toString() ?? '');
+    _contentController = TextEditingController(text: raw);
+    _imageUrlController = TextEditingController(text: widget.item.imageUrl ?? '');
+    _contentType = widget.item.type == 'list' ? 'list' : 'paragraph';
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    _imageUrlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_titleController.text.trim().isEmpty ||
+        _contentController.text.trim().isEmpty) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.repository.updateTbInfo(
+        id: widget.item.id,
+        title: _titleController.text,
+        category: widget.item.category ?? 'basic',
+        type: (widget.item.category == 'faq') ? 'paragraph' : _contentType,
+        rawContent: _contentController.text,
+        imageUrl: widget.item.category == 'basic'
+            ? _imageUrlController.text
+            : null,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memperbarui informasi: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBasic = widget.item.category != 'faq';
+    return ResponsiveDialog(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.edit_note_rounded,
+                  size: 48, color: Colors.blueAccent),
+              const SizedBox(height: 12),
+              Text(
+                isBasic ? 'Edit Informasi TB' : 'Edit FAQ TB',
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _titleController,
+                decoration: _settingsInputDecoration(
+                  isBasic ? 'Judul Informasi' : 'Pertanyaan',
+                  Icons.title,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (isBasic) ...[
+                DropdownButtonFormField<String>(
+                  value: _contentType,
+                  decoration:
+                      _settingsInputDecoration('Tipe Konten', Icons.list_alt),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'paragraph', child: Text('Paragraf')),
+                    DropdownMenuItem(value: 'list', child: Text('List')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _contentType = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: _contentController,
+                maxLines: _contentType == 'list' ? 6 : 4,
+                decoration: _settingsInputDecoration(
+                  isBasic
+                      ? (_contentType == 'list'
+                          ? 'Isi (pisahkan dengan baris baru)'
+                          : 'Isi Informasi')
+                      : 'Jawaban',
+                  Icons.info_outline,
+                ),
+              ),
+              if (isBasic) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _imageUrlController,
+                  decoration: _settingsInputDecoration(
+                      'URL Gambar (opsional)', Icons.image),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(false),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Simpan'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Admin dialog to view registered examiners/users and update role or region.
+class UserManagementDialog extends StatefulWidget {
+  final AdminRepository repository;
+  final List<({String id, UserModel user})> users;
+  final List<PuskesmasModel> puskesmasList;
+  final List<DesaModel> desaList;
+
+  const UserManagementDialog({
+    super.key,
+    required this.repository,
+    required this.users,
+    required this.puskesmasList,
+    required this.desaList,
+  });
+
+  @override
+  State<UserManagementDialog> createState() => _UserManagementDialogState();
+}
+
+class _UserManagementDialogState extends State<UserManagementDialog> {
+  late List<({String id, UserModel user})> _users;
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _users = List.of(widget.users);
+  }
+
+  Future<void> _editUser(int index, ({String id, UserModel user}) entry) async {
+    String role = entry.user.role;
+    String? puskesmas =
+        (entry.user.puskesmas != null && entry.user.puskesmas!.isNotEmpty)
+            ? entry.user.puskesmas
+            : null;
+    String? desa = entry.user.alamat.isNotEmpty ? entry.user.alamat : null;
+
+    final puskNames = widget.puskesmasList
+        .map((p) => p.name)
+        .whereType<String>()
+        .toSet()
+        .toList();
+    if (puskesmas != null && !puskNames.contains(puskesmas)) {
+      puskNames.add(puskesmas);
+    }
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final desaNames = widget.desaList
+              .where((d) => puskesmas == null || d.puskesmas == puskesmas)
+              .map((d) => d.name)
+              .whereType<String>()
+              .toSet()
+              .toList();
+          if (desa != null && !desaNames.contains(desa)) {
+            desa = null;
+          }
+
+          return ResponsiveDialog(
+            maxWidth: 460,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Edit ${entry.user.name}',
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    entry.user.email,
+                    style: const TextStyle(fontSize: 12.5, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    value: role,
+                    decoration:
+                        _settingsInputDecoration('Peran (Role)', Icons.badge),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'examiner', child: Text('Pemeriksa (Examiner)')),
+                      DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDialogState(() => role = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: puskesmas,
+                    isExpanded: true,
+                    decoration: _settingsInputDecoration(
+                        'Puskesmas', Icons.local_hospital),
+                    items: puskNames
+                        .map((name) =>
+                            DropdownMenuItem(value: name, child: Text(name)))
+                        .toList(),
+                    onChanged: (v) {
+                      setDialogState(() {
+                        puskesmas = v;
+                        desa = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: desa,
+                    isExpanded: true,
+                    decoration:
+                        _settingsInputDecoration('Desa', Icons.location_on),
+                    items: desaNames
+                        .map((name) =>
+                            DropdownMenuItem(value: name, child: Text(name)))
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => desa = v),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('Batal'),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: () async {
+                          await widget.repository.updateUserAssignment(
+                            uid: entry.id,
+                            role: role,
+                            puskesmas: puskesmas ?? '',
+                            alamat: desa ?? '',
+                          );
+                          if (!dialogContext.mounted) return;
+                          Navigator.of(dialogContext).pop(true);
+                        },
+                        child: const Text('Simpan'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (saved == true && mounted) {
+      setState(() {
+        _users[index] = (
+          id: entry.id,
+          user: UserModel(
+            name: entry.user.name,
+            email: entry.user.email,
+            alamat: desa ?? '',
+            puskesmas: puskesmas,
+            role: role,
+          ),
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Data pengguna berhasil diperbarui!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _search.trim().toLowerCase();
+    final filtered = <({int originalIndex, ({String id, UserModel user}) entry})>[
+      for (int i = 0; i < _users.length; i++)
+        if (q.isEmpty ||
+            _users[i].user.name.toLowerCase().contains(q) ||
+            _users[i].user.email.toLowerCase().contains(q) ||
+            _users[i].user.alamat.toLowerCase().contains(q) ||
+            (_users[i].user.puskesmas ?? '').toLowerCase().contains(q))
+          (originalIndex: i, entry: _users[i]),
+    ];
+
+    return ResponsiveDialog(
+      maxWidth: 640,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: SizedBox(
+          height: 520,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.manage_accounts_rounded,
+                      color: Colors.deepPurple, size: 28),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Kelola Pemeriksa & Pengguna',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: _settingsInputDecoration(
+                  'Cari nama, email, atau desa...',
+                  Icons.search_rounded,
+                ),
+                onChanged: (v) => setState(() => _search = v),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text('Tidak ada pengguna yang cocok.'),
+                      )
+                    : ListView.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final item = filtered[idx];
+                          final u = item.entry.user;
+                          final isAdmin = u.role == 'admin';
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: isAdmin
+                                  ? Colors.indigo.withOpacity(0.14)
+                                  : Colors.teal.withOpacity(0.14),
+                              child: Icon(
+                                isAdmin
+                                    ? Icons.admin_panel_settings_rounded
+                                    : Icons.person_rounded,
+                                color: isAdmin ? Colors.indigo : Colors.teal,
+                              ),
+                            ),
+                            title: Text(
+                              u.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              '${u.email}\n${u.puskesmas ?? "-"} • ${u.alamat.isEmpty ? "-" : u.alamat} • ${isAdmin ? "Admin" : "Pemeriksa"}',
+                            ),
+                            isThreeLine: true,
+                            trailing: IconButton(
+                              tooltip: 'Edit Peran / Wilayah',
+                              icon: const Icon(Icons.edit_outlined,
+                                  color: Colors.blueAccent),
+                              onPressed: () =>
+                                  _editUser(item.originalIndex, item.entry),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

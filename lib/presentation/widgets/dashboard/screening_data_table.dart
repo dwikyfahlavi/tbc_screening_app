@@ -11,6 +11,9 @@ class ScreeningDataTable extends StatefulWidget {
   final void Function(ScreeningSortColumn column, bool ascending) onSort;
   final ValueChanged<ScreeningModel> onSelect;
   final ValueChanged<ScreeningModel> onOpenFullDetail;
+  final bool enableSelection;
+  final Set<String> selectedIds;
+  final void Function(String id, bool selected)? onToggleSelect;
 
   const ScreeningDataTable({
     super.key,
@@ -20,6 +23,9 @@ class ScreeningDataTable extends StatefulWidget {
     required this.onSort,
     required this.onSelect,
     required this.onOpenFullDetail,
+    this.enableSelection = false,
+    this.selectedIds = const {},
+    this.onToggleSelect,
   });
 
   @override
@@ -49,6 +55,9 @@ class _ScreeningDataTableState extends State<ScreeningDataTable> {
       screenings: widget.screenings,
       onSelect: widget.onSelect,
       onOpenFullDetail: widget.onOpenFullDetail,
+      enableSelection: widget.enableSelection,
+      selectedIds: widget.selectedIds,
+      onToggleSelect: widget.onToggleSelect,
     );
 
     return Card(
@@ -66,7 +75,7 @@ class _ScreeningDataTableState extends State<ScreeningDataTable> {
               child: SizedBox(
                 width: constraints.maxWidth < 960 ? 960 : constraints.maxWidth,
                 child: PaginatedDataTable(
-                  showCheckboxColumn: false,
+                  showCheckboxColumn: widget.enableSelection,
                   sortColumnIndex: _sortColumnIndex,
                   sortAscending: widget.sortAscending,
                   rowsPerPage: _rowsPerPage,
@@ -138,12 +147,18 @@ class _ScreeningDataSource extends DataTableSource {
   final List<ScreeningModel> screenings;
   final ValueChanged<ScreeningModel> onSelect;
   final ValueChanged<ScreeningModel> onOpenFullDetail;
+  final bool enableSelection;
+  final Set<String> selectedIds;
+  final void Function(String id, bool selected)? onToggleSelect;
   static final DateFormat _dateFormat = DateFormat('dd MMM yyyy', 'id_ID');
 
   _ScreeningDataSource({
     required this.screenings,
     required this.onSelect,
     required this.onOpenFullDetail,
+    this.enableSelection = false,
+    this.selectedIds = const {},
+    this.onToggleSelect,
   });
 
   bool _hasContact(ScreeningModel s) =>
@@ -168,9 +183,20 @@ class _ScreeningDataSource extends DataTableSource {
     final hasSymptoms = _hasSymptoms(s);
     final contactColor = hasSymptoms ? Colors.deepOrange : Colors.teal;
 
+    final id = s.id;
+    final isSelected =
+        enableSelection && id != null && selectedIds.contains(id);
+
     return DataRow.byIndex(
       index: index,
-      onSelectChanged: (_) => onSelect(s),
+      selected: isSelected,
+      onSelectChanged: (checked) {
+        if (enableSelection && id != null && onToggleSelect != null) {
+          onToggleSelect!(id, checked ?? !isSelected);
+        } else {
+          onSelect(s);
+        }
+      },
       cells: [
         DataCell(
           ConstrainedBox(

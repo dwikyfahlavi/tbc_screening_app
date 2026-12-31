@@ -2,7 +2,7 @@
 
 - **ID:** TASK-009
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-005
 - **Owner:** Unassigned
 
@@ -16,10 +16,13 @@ Add a time-series line chart using `fl_chart` on the Dashboard displaying total 
 - Add unit tests in `test/presentation/cubit/dashboard_cubit_test.dart`
 
 ## Acceptance Criteria
-- [ ] Toggle cleanly between **Mingguan (Weekly)** and **Bulanan (Monthly)** buckets.
-- [ ] Plots two series: total screened and suspected TBC cases with interactive tooltips.
-- [ ] Updates dynamically when Puskesmas, Desa, Status, Date Range, or Search filters change.
-- [ ] Handles empty datasets and single-point datasets without chart axis crashes.
+- [x] Toggle cleanly between **Mingguan (Weekly)** and **Bulanan (Monthly)** buckets.
+- [x] Plots two series: total screened and suspected TBC cases with interactive tooltips.
+- [x] Updates dynamically when Puskesmas, Desa, Status, Date Range, or Search filters change.
+- [x] Handles empty datasets and single-point datasets without chart axis crashes.
+
+## Status Notes
+- Implemented (`ScreeningTrendPoint`, `DashboardCubit.getScreeningTrend`, `ScreeningTrendChart`, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter analyze`

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/core/utils/responsive.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
+import 'package:tbc_screening_app/data/repositories/admin_repository.dart';
 import 'package:tbc_screening_app/data/repositories/settings_repository.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/login/login_cubit.dart';
@@ -117,6 +118,33 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (message != null && message.isNotEmpty) {
       _showMessage(message);
+    }
+  }
+
+  Future<void> _openUserManagement(BuildContext context) async {
+    final adminRepo = context.read<AdminRepository>();
+    try {
+      final usersFuture = adminRepo.fetchAllUsers();
+      final puskFuture = adminRepo.fetchAllPuskesmas();
+      final desaFuture = adminRepo.fetchAllDesa();
+      final users = await usersFuture;
+      final puskList = await puskFuture;
+      final desaList = await desaFuture;
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => UserManagementDialog(
+          repository: adminRepo,
+          users: users,
+          puskesmasList: puskList,
+          desaList: desaList,
+        ),
+      );
+    } catch (e) {
+      _showMessage(
+        'Gagal memuat daftar pengguna: $e',
+        backgroundColor: Colors.redAccent,
+      );
     }
   }
 
@@ -247,6 +275,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: 'Tambah informasi dasar atau FAQ TB',
                   trailingIcon: Icons.arrow_forward_ios,
                   onTap: () => _openAddTbInfo(context),
+                ),
+              if (isAdmin)
+                _buildSettingCard(
+                  cardColor: cardColor,
+                  borderRadius: borderRadius,
+                  avatarColor: Colors.deepPurple,
+                  avatarIcon: Icons.manage_accounts_rounded,
+                  title: 'Kelola Pemeriksa & Pengguna',
+                  subtitle: 'Atur peran dan wilayah Puskesmas/Desa',
+                  trailingIcon: Icons.arrow_forward_ios,
+                  onTap: () => _openUserManagement(context),
                 ),
               _buildSettingCard(
                 cardColor: cardColor,

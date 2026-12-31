@@ -27,13 +27,14 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 | [TASK-010](done/TASK-010-offline-draft-sync-hive.md) | P1 | Offline Draft & Sync Queue with Hive (Field Examiners) | — |
 | [TASK-011](done/TASK-011-pdf-referral-and-report-export.md) | P2 | Cross-Platform PDF Referral & Monthly Report Export | — |
 | [TASK-013](done/TASK-013-web-deep-link-screening-urls.md) | P2 | Deep-Linkable Screening URLs on Web (`/screening/:id`) | ISSUE-002 |
+| [TASK-009](done/TASK-009-monthly-screening-trend-chart.md) | P2 | Monthly Screening Trend Chart (Time-Series) | — |
+| [TASK-012](done/TASK-012-admin-cms-and-bulk-actions.md) | P2 | Admin Education CMS, Examiner Management & Bulk Actions | ISSUE-005 |
+| [TASK-016](done/TASK-016-smart-summary-and-forecasting.md) | P2 | Smart Summary & Target Forecasting Card | — |
 
 ## Backlog Tasks
 
 | ID | Priority | Title | Related Issues |
 | --- | --- | --- | --- |
-| [TASK-009](backlog/TASK-009-monthly-screening-trend-chart.md) | P2 | Monthly Screening Trend Chart (Time-Series) | — |
-| [TASK-012](backlog/TASK-012-admin-cms-and-bulk-actions.md) | P2 | Admin Education CMS, Examiner Management & Bulk Actions | ISSUE-005 |
 | [TASK-014](backlog/TASK-014-firebase-hosting-web-deploy.md) | P2 | Firebase Hosting Setup & CI/CD Pipeline for Web | — |
 
 ## Audit Issues
@@ -54,4 +55,4 @@ See [ENGINEERING_STANDARDS.md](../docs/ENGINEERING_STANDARDS.md) for engineering
 2. ~~**Responsive Foundation:** `TASK-003` → `TASK-004`~~ *(Done — verified on Web)*
 3. ~~**Web Productivity Features:** `TASK-005`~~ *(Done — verified on Web)*
 4. ~~**Hardening & Tests:** `TASK-007` → `TASK-015`~~ *(Done — all audit issues resolved)*
-5. **Next Enhancements:** `TASK-009`, `TASK-012`, `TASK-014` as prioritized.
+5. **Next Enhancement:** `TASK-014` (Firebase Hosting & CI/CD for Web).

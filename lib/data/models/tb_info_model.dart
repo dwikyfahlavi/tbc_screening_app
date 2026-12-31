@@ -25,7 +25,7 @@ class TbInfo {
           data['title'] as String? ?? 'No Title', // Provide a default if null
       type: data['type'] as String? ?? 'paragraph', // Default type
       content: data['content'], // This will be dynamic (String or List)
-      imageUrl: data['image_url'] as String?, // Nullable
+      imageUrl: (data['image_url'] ?? data['imageUrl']) as String?, // Nullable
       category: data['category'] as String?, // Optional category
     );
   }

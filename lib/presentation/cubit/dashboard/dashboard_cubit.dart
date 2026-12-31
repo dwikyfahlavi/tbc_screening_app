@@ -3,11 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
 import 'package:tbc_screening_app/data/models/region_summary_model.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
+import 'package:tbc_screening_app/data/models/screening_trend_point.dart';
 import 'package:tbc_screening_app/data/models/user_model.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
 
@@ -519,5 +521,47 @@ class DashboardCubit extends Cubit<DashboardState> {
         })
         .toList()
       ..sort((a, b) => b.attainmentPercent.compareTo(a.attainmentPercent));
+  }
+
+  /// Groups [screenings] into chronological weekly or monthly time buckets.
+  List<ScreeningTrendPoint> getScreeningTrend(
+    List<ScreeningModel> screenings, {
+    required bool weekly,
+  }) {
+    if (screenings.isEmpty) return [];
+
+    final Map<DateTime, ({int total, int suspected})> buckets = {};
+    for (final s in screenings) {
+      final d = s.screeningDate;
+      final DateTime bucketStart;
+      if (weekly) {
+        // Normalize to Monday of the screening's ISO week.
+        final normalizedDay = DateTime(d.year, d.month, d.day);
+        bucketStart =
+            normalizedDay.subtract(Duration(days: normalizedDay.weekday - 1));
+      } else {
+        bucketStart = DateTime(d.year, d.month, 1);
+      }
+
+      final current = buckets[bucketStart] ?? (total: 0, suspected: 0);
+      buckets[bucketStart] = (
+        total: current.total + 1,
+        suspected: current.suspected + (s.suspectedTBC ? 1 : 0),
+      );
+    }
+
+    final sortedKeys = buckets.keys.toList()..sort();
+    final labelFmt =
+        weekly ? DateFormat('dd MMM', 'id_ID') : DateFormat('MMM yy', 'id_ID');
+
+    return sortedKeys.map((start) {
+      final counts = buckets[start]!;
+      return ScreeningTrendPoint(
+        label: labelFmt.format(start),
+        periodStart: start,
+        totalCount: counts.total,
+        suspectedCount: counts.suspected,
+      );
+    }).toList();
   }
 }

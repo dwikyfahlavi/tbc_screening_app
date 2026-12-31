@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
@@ -135,6 +136,10 @@ void main() {
         pkmList,
       );
 
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID', null);
+  });
+
   setUp(() {
     mockFirebaseService = MockFirebaseService();
   });
@@ -265,6 +270,23 @@ void main() {
       final desaA = desaRows.firstWhere((r) => r.name == 'Desa A');
       expect(desaA.parentName, 'PKM 1');
       expect(desaA.attainmentPercent, closeTo(10.0, 0.01));
+    });
+
+    test('getScreeningTrend aggregates monthly and weekly buckets', () {
+      // Arrange
+      final cubit = DashboardCubit(firebaseService: mockFirebaseService);
+
+      // Act
+      final monthly = cubit.getScreeningTrend(allScreenings, weekly: false);
+      final weekly = cubit.getScreeningTrend(allScreenings, weekly: true);
+      final empty = cubit.getScreeningTrend(const [], weekly: false);
+
+      // Assert
+      expect(empty, isEmpty);
+      expect(monthly.length, 3);
+      expect(monthly.first.totalCount, 1);
+      expect(monthly.first.suspectedCount, 1);
+      expect(weekly.length, 3);
     });
   });
 }

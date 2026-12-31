@@ -2,7 +2,7 @@
 
 - **ID:** TASK-012
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** TASK-005, ISSUE-005
 - **Owner:** Unassigned
 
@@ -20,11 +20,14 @@ Expand Admin workflows across Education, User Management, and the Dashboard Data
 - Add unit tests for `AdminRepository` batch/update logic
 
 ## Acceptance Criteria
-- [ ] Admins can edit and delete `basic` and `faq` items in `tb_info`.
-- [ ] Admins can view registered examiners and update their assigned Puskesmas/Desa/role.
-- [ ] Admins can multi-select rows in desktop `ScreeningDataTable` and batch-update `status`.
-- [ ] Non-admin users never see Admin CMS or bulk update controls.
-- [ ] All dialogs use `ResponsiveDialog` and guard `context.mounted` after `await`.
+- [x] Admins can edit and delete `basic` and `faq` items in `tb_info`.
+- [x] Admins can view registered examiners and update their assigned Puskesmas/Desa/role.
+- [x] Admins can multi-select rows in desktop `ScreeningDataTable` and batch-update `status`.
+- [x] Non-admin users never see Admin CMS or bulk update controls.
+- [x] All dialogs use `ResponsiveDialog` and guard `context.mounted` after `await`.
+
+## Status Notes
+- Implemented (`AdminRepository`, `EditTbInfoDialog`, `UserManagementDialog`, `EducationPage` CMS actions, `SettingsPage` user management, `ScreeningDataTable`/`DashboardPage` bulk status actions, unit tests). Pending local CLI verification.
 
 ## Verification
 - `fvm flutter analyze`

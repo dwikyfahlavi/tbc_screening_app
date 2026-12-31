@@ -9,11 +9,14 @@ import 'package:tbc_screening_app/core/utils/screening_pdf_exporter.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
 import 'package:tbc_screening_app/data/models/puskesmas_model.dart';
 import 'package:tbc_screening_app/data/models/screening_model.dart';
+import 'package:tbc_screening_app/data/repositories/admin_repository.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_cubit.dart';
 import 'package:tbc_screening_app/presentation/cubit/dashboard/dashboard_state.dart';
 import 'package:tbc_screening_app/presentation/widgets/dashboard/region_comparison_table.dart';
 import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_data_table.dart';
 import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_detail_drawer.dart';
+import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_insights_card.dart';
+import 'package:tbc_screening_app/presentation/widgets/dashboard/screening_trend_chart.dart';
 import 'package:tbc_screening_app/presentation/widgets/responsive_container.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -25,7 +28,92 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   final TextEditingController _searchController = TextEditingController();
+  final Set<String> _selectedScreeningIds = {};
   static final DateFormat _shortDateFmt = DateFormat('dd MMM yy', 'id_ID');
+
+  Future<void> _showBulkStatusDialog(BuildContext context) async {
+    if (_selectedScreeningIds.isEmpty) return;
+    final statusController = TextEditingController(text: 'Dirujuk');
+    final newStatus = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => ResponsiveDialog(
+        maxWidth: 440,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Ubah Status (${_selectedScreeningIds.length} Data)',
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: statusController,
+                decoration: InputDecoration(
+                  labelText: 'Status Baru (mis. Dirujuk, Selesai)',
+                  filled: true,
+                  fillColor: Colors.blueGrey[50],
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(null),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(
+                    onPressed: () {
+                      final trimmed = statusController.text.trim();
+                      if (trimmed.isEmpty) return;
+                      Navigator.of(dialogContext).pop(trimmed);
+                    },
+                    child: const Text('Terapkan'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    statusController.dispose();
+    if (newStatus == null || !context.mounted) return;
+
+    try {
+      await context.read<AdminRepository>().batchUpdateScreeningStatus(
+            screeningIds: _selectedScreeningIds.toList(),
+            status: newStatus,
+          );
+      if (!context.mounted) return;
+      final count = _selectedScreeningIds.length;
+      setState(() => _selectedScreeningIds.clear());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$count data diperbarui ke status "$newStatus"'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      context.read<DashboardCubit>().initData();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memperbarui batch status: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -454,6 +542,17 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        ScreeningInsightsCard(
+                          screenings: screenings,
+                          target: targetDesa > 0 ? targetDesa : targetPuskesmas,
+                          targetLabel: targetDesa > 0 ? 'Desa' : 'Puskesmas',
+                          regionRows: user?.role == 'admin'
+                              ? context
+                                  .read<DashboardCubit>()
+                                  .getRegionSummaries(state, byDesa: true)
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
                         if (user?.role == 'admin') ...[
                           RegionComparisonTable(
                             puskesmasRows: context
@@ -492,6 +591,12 @@ class _DashboardPageState extends State<DashboardPage> {
                           const SizedBox(height: 16),
                           pieChartCard,
                         ],
+                        const SizedBox(height: 16),
+                        ScreeningTrendChart(
+                          screenings: screenings,
+                          buildTrend:
+                              context.read<DashboardCubit>().getScreeningTrend,
+                        ),
                         const SizedBox(height: 20),
                         // List Header + Export Buttons
                         Wrap(
@@ -639,25 +744,91 @@ class _DashboardPageState extends State<DashboardPage> {
                   sliver: SliverToBoxAdapter(
                     child: ResponsiveContainer(
                       maxWidth: Responsive.dashboardMaxWidth,
-                      child: ScreeningDataTable(
-                        screenings: screenings,
-                        sortColumn: state.sortColumn,
-                        sortAscending: state.sortAscending,
-                        onSort: (column, ascending) {
-                          context
-                              .read<DashboardCubit>()
-                              .sortScreenings(column, ascending);
-                        },
-                        onSelect: (screening) {
-                          ScreeningDetailPanel.showAsDrawer(
-                            context,
-                            screening: screening,
-                            onOpenFullDetail: () =>
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (user?.role == 'admin' &&
+                              _selectedScreeningIds.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Card(
+                                color: Colors.indigo.shade50,
+                                margin: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side:
+                                      BorderSide(color: Colors.indigo.shade200),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 10),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.checklist_rounded,
+                                          color: Colors.indigo),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          '${_selectedScreeningIds.length} data skrining dipilih',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF222B45),
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => setState(() =>
+                                            _selectedScreeningIds.clear()),
+                                        child: const Text('Batal'),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.indigo,
+                                        ),
+                                        icon: const Icon(Icons.edit_note_rounded,
+                                            size: 18),
+                                        label: const Text('Ubah Status'),
+                                        onPressed: () =>
+                                            _showBulkStatusDialog(context),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ScreeningDataTable(
+                            screenings: screenings,
+                            sortColumn: state.sortColumn,
+                            sortAscending: state.sortAscending,
+                            enableSelection: user?.role == 'admin',
+                            selectedIds: _selectedScreeningIds,
+                            onToggleSelect: (id, selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedScreeningIds.add(id);
+                                } else {
+                                  _selectedScreeningIds.remove(id);
+                                }
+                              });
+                            },
+                            onSort: (column, ascending) {
+                              context
+                                  .read<DashboardCubit>()
+                                  .sortScreenings(column, ascending);
+                            },
+                            onSelect: (screening) {
+                              ScreeningDetailPanel.showAsDrawer(
+                                context,
+                                screening: screening,
+                                onOpenFullDetail: () =>
+                                    _openFullDetail(context, screening),
+                              );
+                            },
+                            onOpenFullDetail: (screening) =>
                                 _openFullDetail(context, screening),
-                          );
-                        },
-                        onOpenFullDetail: (screening) =>
-                            _openFullDetail(context, screening),
+                          ),
+                        ],
                       ),
                     ),
                   ),
