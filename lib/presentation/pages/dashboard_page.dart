@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,6 +25,8 @@ class _DashboardPageState extends State<DashboardPage> {
   Map<String, int> statusCounts = {
     'Suspected TBC': 0,
     'Not Suspected TBC': 0,
+    'Contact With Symptoms': 0,
+    'Contact Without Symptoms': 0,
   };
   int totalScreened = 0;
 
@@ -158,8 +160,8 @@ class _DashboardPageState extends State<DashboardPage> {
             } else {
               targetPuskesmas = listPuskesmas.fold<int>(
                   0, (sum, p) => sum + (p.screeningTarget ?? 0));
-              targetDesa = (state.listDesaInfo ?? []).fold<int>(
-                  0, (sum, d) => sum + (d.screeningTarget ?? 0));
+              targetDesa = (state.listDesaInfo ?? [])
+                  .fold<int>(0, (sum, d) => sum + (d.screeningTarget ?? 0));
             }
           } else {
             final puskInfo = state.puskesmasInfo;
@@ -280,21 +282,18 @@ class _DashboardPageState extends State<DashboardPage> {
                         borderRadius: BorderRadius.circular(18),
                       ),
                       color: Colors.white,
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Text('INFORMASI SKRINING',
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+                        child: Column(
+                          children: [
+                            Text('INFORMASI SKRINING',
                                 style: TextStyle(
-                                    letterSpacing: 4,
+                                    letterSpacing: 3,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 14,
                                     color: Colors.blueGrey.shade800)),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 20),
-                            child: Row(
+                            const SizedBox(height: 14),
+                            Row(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
                                 _StatTile(
@@ -331,225 +330,170 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     // Bar Chart
                     _ModernSectionCard(
                       title: 'Statistik Skrining',
                       child: SizedBox(
-                        height: 220,
-                        child: BarChart(
-                          BarChartData(
-                            alignment: BarChartAlignment.spaceAround,
-                            maxY: ([
-                                      statusCounts['Suspected TBC']!,
-                                      statusCounts['Not Suspected TBC']!
-                                    ].reduce((a, b) => a > b ? a : b) +
-                                    2)
-                                .toDouble(),
-                            barTouchData: BarTouchData(
-                              enabled: true,
-                              touchTooltipData: BarTouchTooltipData(
-                                getTooltipItem:
-                                    (group, groupIndex, rod, rodIndex) {
-                                  String label = group.x == 0
-                                      ? 'Terdeteksi TBC'
-                                      : 'Tidak Terdeteksi';
-                                  return BarTooltipItem(
-                                    '$label\n${rod.toY.toInt()} orang',
-                                    const TextStyle(
-                                      color: Colors.black87,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            titlesData: FlTitlesData(
-                              leftTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  reservedSize: 32,
-                                  getTitlesWidget: (value, meta) => Padding(
-                                    padding: const EdgeInsets.only(right: 8.0),
-                                    child: Text(
-                                      value.toInt().toString(),
-                                      style: const TextStyle(
-                                          color: Colors.black54, fontSize: 12),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              bottomTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  getTitlesWidget: (value, meta) {
-                                    switch (value.toInt()) {
-                                      case 0:
-                                        return const Text(
-                                          'Terdeteksi',
-                                          style: TextStyle(
-                                              color: Colors.redAccent,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13),
-                                        );
-                                      case 1:
-                                        return const Text(
-                                          'Tidak Terdeteksi',
-                                          style: TextStyle(
-                                              color: Colors.green,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13),
-                                        );
-                                      default:
-                                        return const SizedBox.shrink();
-                                    }
-                                  },
-                                ),
-                              ),
-                              topTitles: const AxisTitles(
-                                  sideTitles: SideTitles(showTitles: false)),
-                              rightTitles: const AxisTitles(
-                                  sideTitles: SideTitles(showTitles: false)),
-                            ),
-                            borderData: FlBorderData(show: false),
-                            barGroups: [
-                              BarChartGroupData(
-                                x: 0,
+                        height: 200,
+                        child: Builder(
+                          builder: (context) {
+                            final kontakGejala =
+                                statusCounts['Contact With Symptoms']!;
+                            final kontakTanpaGejala =
+                                statusCounts['Contact Without Symptoms']!;
+                            final maxVal = [
+                              kontakGejala,
+                              kontakTanpaGejala,
+                            ].reduce((a, b) => a > b ? a : b);
+                            final maxY = (maxVal + 2).toDouble();
+
+                            const barLabels = [
+                              ('Kontak +\nGejala', Colors.deepOrange),
+                              ('Kontak −\nGejala', Colors.teal),
+                            ];
+                            final barValues = [
+                              kontakGejala,
+                              kontakTanpaGejala,
+                            ];
+
+                            BarChartGroupData makeGroup(int x) {
+                              final color = barLabels[x].$2;
+                              return BarChartGroupData(
+                                x: x,
                                 barRods: [
                                   BarChartRodData(
-                                    toY: statusCounts['Suspected TBC']!
-                                        .toDouble(),
-                                    color: Colors.redAccent,
-                                    borderRadius: BorderRadius.circular(8),
-                                    width: 32,
+                                    toY: barValues[x].toDouble(),
+                                    color: color,
+                                    borderRadius: BorderRadius.circular(6),
+                                    width: 26,
                                     backDrawRodData: BackgroundBarChartRodData(
                                       show: true,
-                                      toY: ([
-                                                statusCounts['Suspected TBC']!,
-                                                statusCounts[
-                                                    'Not Suspected TBC']!
-                                              ].reduce(
-                                                  (a, b) => a > b ? a : b) +
-                                              2)
-                                          .toDouble(),
-                                      color: Colors.redAccent.withOpacity(0.1),
+                                      toY: maxY,
+                                      color: color.withOpacity(0.1),
                                     ),
                                   ),
                                 ],
-                              ),
-                              BarChartGroupData(
-                                x: 1,
-                                barRods: [
-                                  BarChartRodData(
-                                    toY: statusCounts['Not Suspected TBC']!
-                                        .toDouble(),
-                                    color: Colors.green,
-                                    borderRadius: BorderRadius.circular(8),
-                                    width: 32,
-                                    backDrawRodData: BackgroundBarChartRodData(
-                                      show: true,
-                                      toY: ([
-                                                statusCounts['Suspected TBC']!,
-                                                statusCounts[
-                                                    'Not Suspected TBC']!
-                                              ].reduce(
-                                                  (a, b) => a > b ? a : b) +
-                                              2)
-                                          .toDouble(),
-                                      color: Colors.green.withOpacity(0.1),
+                              );
+                            }
+
+                            return BarChart(
+                              BarChartData(
+                                alignment: BarChartAlignment.spaceAround,
+                                maxY: maxY,
+                                barTouchData: BarTouchData(
+                                  enabled: true,
+                                  touchTooltipData: BarTouchTooltipData(
+                                    getTooltipItem:
+                                        (group, groupIndex, rod, rodIndex) {
+                                      final label = barLabels[group.x]
+                                          .$1
+                                          .replaceAll('\n', ' ');
+                                      return BarTooltipItem(
+                                        '$label\n${rod.toY.toInt()} orang',
+                                        const TextStyle(
+                                          color: Colors.black87,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                titlesData: FlTitlesData(
+                                  leftTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 28,
+                                      getTitlesWidget: (value, meta) => Text(
+                                        value.toInt().toString(),
+                                        style: const TextStyle(
+                                            color: Colors.black54,
+                                            fontSize: 11),
+                                      ),
                                     ),
                                   ),
-                                ],
+                                  bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 34,
+                                      getTitlesWidget: (value, meta) {
+                                        final i = value.toInt();
+                                        if (i < 0 || i >= barLabels.length) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 4.0),
+                                          child: Text(
+                                            barLabels[i].$1,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                                color: barLabels[i].$2,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 10),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  topTitles: const AxisTitles(
+                                      sideTitles:
+                                          SideTitles(showTitles: false)),
+                                  rightTitles: const AxisTitles(
+                                      sideTitles:
+                                          SideTitles(showTitles: false)),
+                                ),
+                                borderData: FlBorderData(show: false),
+                                barGroups:
+                                    List.generate(barLabels.length, makeGroup),
+                                gridData: FlGridData(
+                                  show: true,
+                                  drawVerticalLine: false,
+                                  getDrawingHorizontalLine: (value) => FlLine(
+                                    color: Colors.grey.withOpacity(0.12),
+                                    strokeWidth: 1,
+                                  ),
+                                ),
                               ),
-                            ],
-                            gridData: FlGridData(
-                              show: true,
-                              drawVerticalLine: false,
-                              getDrawingHorizontalLine: (value) => FlLine(
-                                color: Colors.grey.withOpacity(0.12),
-                                strokeWidth: 1,
-                              ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    // Pie Chart
+                    const SizedBox(height: 16),
+                    // Pie Chart (Kontak & Gejala)
                     _ModernSectionCard(
-                      title: 'Persentase Suspek TBC',
+                      title: 'Kontak & Gejala',
                       footer: const Padding(
-                        padding: EdgeInsets.only(top: 10),
+                        padding: EdgeInsets.only(top: 8),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             _LegendDot(
-                                color: Colors.redAccent,
-                                label: 'Terdeteksi TBC'),
-                            SizedBox(width: 18),
+                                color: Colors.deepOrange, label: 'Dgn Gejala'),
+                            SizedBox(width: 16),
                             _LegendDot(
-                                color: Colors.green, label: 'Tidak Terdeteksi'),
+                                color: Colors.teal, label: 'Tanpa Gejala'),
                           ],
                         ),
                       ),
-                      child: SizedBox(
-                        height: 200,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            PieChart(
-                              PieChartData(
-                                sectionsSpace: 4,
-                                centerSpaceRadius: 48,
-                                sections: [
-                                  PieChartSectionData(
-                                    color: Colors.redAccent,
-                                    value: statusCounts['Suspected TBC']!
-                                        .toDouble(),
-                                    title: '',
-                                    radius: 48,
-                                  ),
-                                  PieChartSectionData(
-                                    color: Colors.green,
-                                    value: statusCounts['Not Suspected TBC']!
-                                        .toDouble(),
-                                    title: '',
-                                    radius: 38,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${totalScreened == 0 ? 0 : ((statusCounts['Suspected TBC']! / totalScreened) * 100).toStringAsFixed(1)}%',
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.redAccent,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Suspek',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.black54,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: _PercentagePie(
+                        primaryValue:
+                            statusCounts['Contact With Symptoms']!.toDouble(),
+                        secondaryValue:
+                            statusCounts['Contact Without Symptoms']!
+                                .toDouble(),
+                        primaryColor: Colors.deepOrange,
+                        secondaryColor: Colors.teal,
+                        centerLabel: 'Gejala',
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     // List Section
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -820,24 +764,26 @@ class _StatTile extends StatelessWidget {
       children: [
         CircleAvatar(
           backgroundColor: color.withOpacity(0.12),
-          radius: 22,
-          child: Icon(icon, color: color, size: 24),
+          radius: 19,
+          child: Icon(icon, color: color, size: 21),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Text(
           value,
           style: TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 18, color: color),
+              fontWeight: FontWeight.bold, fontSize: 16, color: color),
         ),
         const SizedBox(height: 2),
-        Container(
-          alignment: Alignment.center,
-          width: 60,
+        SizedBox(
+          width: 58,
           child: Text(
             label,
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-                fontSize: 11,
+                fontSize: 10,
+                height: 1.1,
                 color: Colors.black54,
                 fontWeight: FontWeight.w500),
           ),
@@ -883,14 +829,115 @@ class _ModernSectionCard extends StatelessWidget {
   }
 }
 
+// Compact donut/pie chart showing the percentage of the primary value.
+class _PercentagePie extends StatelessWidget {
+  final double primaryValue;
+  final double secondaryValue;
+  final Color primaryColor;
+  final Color secondaryColor;
+  final String centerLabel;
+
+  const _PercentagePie({
+    required this.primaryValue,
+    required this.secondaryValue,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.centerLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = primaryValue + secondaryValue;
+    final percentage = total == 0 ? 0.0 : (primaryValue / total) * 100;
+    return SizedBox(
+      height: 130,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          PieChart(
+            PieChartData(
+              sectionsSpace: 3,
+              centerSpaceRadius: 34,
+              sections: total == 0
+                  ? [
+                      PieChartSectionData(
+                        color: Colors.grey.withOpacity(0.2),
+                        value: 1,
+                        title: '',
+                        radius: 26,
+                      ),
+                    ]
+                  : [
+                      PieChartSectionData(
+                        color: primaryColor,
+                        value: primaryValue,
+                        title: '',
+                        radius: 32,
+                      ),
+                      PieChartSectionData(
+                        color: secondaryColor,
+                        value: secondaryValue,
+                        title: '',
+                        radius: 26,
+                      ),
+                    ],
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${percentage.toStringAsFixed(0)}%',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: primaryColor,
+                ),
+              ),
+              Text(
+                centerLabel,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // Modern Screening Card
 class _ModernScreeningCard extends StatelessWidget {
   final ScreeningModel screening;
 
   const _ModernScreeningCard({required this.screening});
 
+  bool get _hasContact =>
+      screening.contactHistoryTBC || screening.contactHistoryTBCRO;
+
+  bool get _hasSymptoms =>
+      screening.cough ||
+      screening.weightLoss ||
+      screening.unexplainedFever ||
+      screening.bodyWeakness ||
+      screening.nightSweats ||
+      screening.shortnessOfBreath ||
+      screening.swollenLymphNodes;
+
+  /// Contact-based category, or null when there is no contact history.
+  String? get _contactCategory {
+    if (!_hasContact) return null;
+    return _hasSymptoms ? 'KONTAK DENGAN GEJALA' : 'KONTAK TANPA GEJALA';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final contactCategory = _contactCategory;
+    final contactColor = _hasSymptoms ? Colors.deepOrange : Colors.teal;
+
     return InkWell(
       onTap: () async {
         await Navigator.pushNamed(context, '/detailScreening',
@@ -908,16 +955,11 @@ class _ModernScreeningCard extends StatelessWidget {
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: screening.suspectedTBC
-                    ? Colors.redAccent.withOpacity(0.13)
-                    : Colors.green.withOpacity(0.13),
+                backgroundColor: Colors.blueAccent.withOpacity(0.13),
                 radius: 28,
-                child: Icon(
-                  screening.suspectedTBC
-                      ? Icons.warning_amber_rounded
-                      : Icons.verified_rounded,
-                  color:
-                      screening.suspectedTBC ? Colors.redAccent : Colors.green,
+                child: const Icon(
+                  Icons.person,
+                  color: Colors.blueAccent,
                   size: 32,
                 ),
               ),
@@ -939,32 +981,42 @@ class _ModernScreeningCard extends StatelessWidget {
                       'Status: ${screening.status}',
                       style: const TextStyle(fontSize: 13),
                     ),
-                    Row(
-                      children: [
-                        Text(
-                          screening.suspectedTBC
-                              ? 'TERDUGA TBC'
-                              : 'TIDAK TERDUGA TBC',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: screening.suspectedTBC
-                                ? Colors.redAccent
-                                : Colors.green,
-                            fontSize: 13,
-                          ),
+                    if (contactCategory != null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: contactColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: contactColor.withOpacity(0.4)),
                         ),
-                        const SizedBox(width: 10),
-                        Icon(
-                          screening.suspectedTBC
-                              ? Icons.error_outline
-                              : Icons.check_circle_outline,
-                          color: screening.suspectedTBC
-                              ? Colors.redAccent
-                              : Colors.green,
-                          size: 18,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _hasSymptoms
+                                  ? Icons.coronavirus_rounded
+                                  : Icons.people_outline_rounded,
+                              size: 16,
+                              color: contactColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              contactCategory,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                                letterSpacing: 0.3,
+                                color: contactColor,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
                     Text('Pemeriksa: ${screening.examinerName}',
                         style: const TextStyle(fontSize: 13)),
                   ],
@@ -988,17 +1040,24 @@ class _LegendDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 14,
-          height: 14,
+          width: 11,
+          height: 11,
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 13)),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

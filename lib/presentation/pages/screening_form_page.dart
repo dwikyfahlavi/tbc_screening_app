@@ -169,6 +169,31 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
     return 'Obesitas: > 27 Kg/m²';
   }
 
+  /// Returns true if any TBC symptom is checked (adult symptoms).
+  bool _hasSymptoms() {
+    return _cough ||
+        _weightLoss ||
+        _unexplainedFever ||
+        _bodyWeakness ||
+        _nightSweats ||
+        _shortnessOfBreath ||
+        _swollenLymphNodes;
+  }
+
+  /// Returns true if the patient has any TBC contact history.
+  bool _hasContact() {
+    return _contactHistoryTBC || _contactHistoryTBCRO;
+  }
+
+  /// Determines the contact-based category:
+  /// - "Kontak dengan Gejala": has contact AND has symptoms
+  /// - "Kontak tanpa Gejala": has contact but NO symptoms
+  /// - null: no contact history
+  String? _contactCategory() {
+    if (!_hasContact()) return null;
+    return _hasSymptoms() ? 'Kontak dengan Gejala' : 'Kontak tanpa Gejala';
+  }
+
   bool _isSuspectedTBC() {
     // For adults
     if (_selectedParticipantType == null ||
@@ -219,6 +244,15 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
     }
 
     return false;
+  }
+
+  /// Builds the status string, combining the TBC suspicion result with the
+  /// contact-based category (Kontak dengan Gejala / Kontak tanpa Gejala).
+  String _buildStatus() {
+    final base = _isSuspectedTBC() ? 'Tersangka TBC' : 'Bukan TBC';
+    final contact = _contactCategory();
+    if (contact == null) return base;
+    return '$base - $contact';
   }
 
   void _submitForm() {
@@ -281,7 +315,7 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
         examinerEmail: email,
         desa: desa,
         puskesmas: puskesmas,
-        status: _isSuspectedTBC() ? 'Tersangka TBC' : 'Bukan TBC',
+        status: _buildStatus(),
         participantType: _selectedParticipantType,
         kontakTbValue: _kontakTbValue,
         ujiTuberkulinValue: _ujiTuberkulinValue,
@@ -914,6 +948,10 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                     builder: (context) {
                       final bool suspected = _isSuspectedTBC();
                       final Color color = suspected ? Colors.red : Colors.green;
+                      final String? contactCategory = _contactCategory();
+                      final bool hasSymptoms = _hasSymptoms();
+                      final Color contactColor =
+                          hasSymptoms ? Colors.deepOrange : Colors.teal;
                       return Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
@@ -923,51 +961,118 @@ class _ScreeningFormPageState extends State<ScreeningFormPage> {
                         ),
                         padding: const EdgeInsets.symmetric(
                             vertical: 18, horizontal: 18),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CircleAvatar(
-                              radius: 26,
-                              backgroundColor: color.withOpacity(0.15),
-                              child: Icon(
-                                suspected
-                                    ? Icons.warning_amber_rounded
-                                    : Icons.verified_rounded,
-                                color: color,
-                                size: 30,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Hasil Penilaian',
-                                    style: TextStyle(
-                                        fontSize: 13, color: Colors.black54),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 26,
+                                  backgroundColor: color.withOpacity(0.15),
+                                  child: Icon(
                                     suspected
-                                        ? 'TERDUGA TBC'
-                                        : 'BUKAN TERDUGA TBC',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: color,
+                                        ? Icons.warning_amber_rounded
+                                        : Icons.verified_rounded,
+                                    color: color,
+                                    size: 30,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Hasil Penilaian',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.black54),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        suspected
+                                            ? 'TERDUGA TBC'
+                                            : 'BUKAN TERDUGA TBC',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: color,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        suspected
+                                            ? 'Disarankan untuk pemeriksaan lanjutan.'
+                                            : 'Tidak ditemukan indikasi terduga TBC.',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.black54),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (contactCategory != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: contactColor.withOpacity(0.10),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: contactColor.withOpacity(0.4)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      hasSymptoms
+                                          ? Icons.coronavirus_rounded
+                                          : Icons.people_outline_rounded,
+                                      color: contactColor,
+                                      size: 26,
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    suspected
-                                        ? 'Disarankan untuk pemeriksaan lanjutan.'
-                                        : 'Tidak ditemukan indikasi terduga TBC.',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.black54),
-                                  ),
-                                ],
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Kategori Kontak',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.black54),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            contactCategory.toUpperCase(),
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.3,
+                                              color: contactColor,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            hasSymptoms
+                                                ? 'Memiliki riwayat kontak TBC dan menunjukkan gejala.'
+                                                : 'Memiliki riwayat kontak TBC namun tanpa gejala.',
+                                            style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: Colors.black54),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       );

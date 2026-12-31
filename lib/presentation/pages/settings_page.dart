@@ -293,7 +293,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   Icon(Icons.verified, color: Colors.blue),
                                   SizedBox(width: 10),
                                   Text(
-                                    'Versi: 1.1.0',
+                                    'Versi: 1.2.2',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 16,

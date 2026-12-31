@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tbc_screening_app/data/datasources/firebase_service.dart';
 import 'package:tbc_screening_app/data/models/desa_model.dart';
@@ -24,20 +25,21 @@ class DashboardCubit extends Cubit<DashboardState> {
     List<DesaModel>? listDesaInfo;
     List<PuskesmasModel>? listPuskesmas;
     List<ScreeningModel> screeningData = [];
-    user = await fetchUserData().then(
-      (value) async {
-        desaInfo = await fetchDesaInfo(value!);
-        puskesmasInfo = await fetchPuskesmasInfo(value);
-        screeningData = await fetchScreeningData(value);
-        if (value.role == 'admin') {
-          listDesaInfo = await fetchAllDesaInfo();
-          listPuskesmas = await fetchAllPuskesmas();
-        }
-        return value;
-      },
-    );
-    emit(DashboardSuccess(
-        screeningData, desaInfo, user, puskesmasInfo, listDesaInfo, listPuskesmas));
+    user = await fetchUserData();
+    final currentUser = user;
+    if (currentUser == null) return; // Error already emitted.
+
+    screeningData = await fetchScreeningData(currentUser);
+    if (currentUser.role == 'admin') {
+      // Admin is not bound to a single desa/puskesmas.
+      listDesaInfo = await fetchAllDesaInfo();
+      listPuskesmas = await fetchAllPuskesmas();
+    } else {
+      desaInfo = await fetchDesaInfo(currentUser);
+      puskesmasInfo = await fetchPuskesmasInfo(currentUser);
+    }
+    emit(DashboardSuccess(screeningData, desaInfo, user, puskesmasInfo,
+        listDesaInfo, listPuskesmas));
   }
 
   Future<UserModel?> fetchUserData() async {
@@ -80,10 +82,11 @@ class DashboardCubit extends Cubit<DashboardState> {
   Future<PuskesmasModel?> fetchPuskesmasInfo(UserModel user) async {
     try {
       if (user.puskesmas == null || user.puskesmas!.isEmpty) return null;
-      final collectionRef = firebaseService.getPublicCollection('puskesmas').where(
-            'name',
-            isEqualTo: user.puskesmas,
-          );
+      final collectionRef =
+          firebaseService.getPublicCollection('puskesmas').where(
+                'name',
+                isEqualTo: user.puskesmas,
+              );
       final querySnapshot = await collectionRef.get();
       if (querySnapshot.docs.isEmpty) {
         return null;
@@ -130,10 +133,19 @@ class DashboardCubit extends Cubit<DashboardState> {
                 isEqualTo: user.alamat,
               );
       final querySnapshot = await collectionRef.get();
-      return querySnapshot.docs
-          .map((doc) => ScreeningModel.fromJson(doc.data(), doc.id))
-          .toList();
+      // Parse each document independently so a single malformed document
+      // does not discard the entire result set.
+      final result = <ScreeningModel>[];
+      for (final doc in querySnapshot.docs) {
+        try {
+          result.add(ScreeningModel.fromJson(doc.data(), doc.id));
+        } catch (e) {
+          debugPrint('Skipping malformed screening ${doc.id}: $e');
+        }
+      }
+      return result;
     } catch (e) {
+      debugPrint('fetchScreeningData failed: $e');
       emit(DashboardError(e.toString()));
       return [];
     }
@@ -220,16 +232,48 @@ class DashboardCubit extends Cubit<DashboardState> {
     ));
   }
 
+  /// Returns true if the screening has any TBC symptom recorded (adult symptoms).
+  bool _hasSymptoms(ScreeningModel s) {
+    return s.cough ||
+        s.weightLoss ||
+        s.unexplainedFever ||
+        s.bodyWeakness ||
+        s.nightSweats ||
+        s.shortnessOfBreath ||
+        s.swollenLymphNodes;
+  }
+
+  /// Returns true if the screening has any contact history with TBC.
+  bool _hasContact(ScreeningModel s) {
+    return s.contactHistoryTBC || s.contactHistoryTBCRO;
+  }
+
   Map<String, int> getScreeningStatusCounts(List<ScreeningModel> screenings) {
     int suspected = 0;
     int notSuspected = 0;
+    int contactWithSymptoms = 0;
+    int contactWithoutSymptoms = 0;
     for (var screening in screenings) {
       if (screening.suspectedTBC) {
         suspected++;
       } else {
         notSuspected++;
       }
+
+      // Contact-based categorization
+      if (_hasContact(screening)) {
+        if (_hasSymptoms(screening)) {
+          contactWithSymptoms++;
+        } else {
+          contactWithoutSymptoms++;
+        }
+      }
     }
-    return {'Suspected TBC': suspected, 'Not Suspected TBC': notSuspected};
+    return {
+      'Suspected TBC': suspected,
+      'Not Suspected TBC': notSuspected,
+      'Contact With Symptoms': contactWithSymptoms,
+      'Contact Without Symptoms': contactWithoutSymptoms,
+    };
   }
 }
