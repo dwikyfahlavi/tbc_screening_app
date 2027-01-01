@@ -2,7 +2,7 @@
 
 - **ID:** TASK-014
 - **Priority:** P2
-- **Status:** backlog
+- **Status:** done
 - **Related:** —
 - **Owner:** Unassigned
 
@@ -16,9 +16,13 @@ Configure **Firebase Hosting** (`firebase.json`, `.firebaserc`) for single-comma
 - Optional: add `.github/workflows/ci_web.yml` running `flutter analyze`, `flutter test`, and `flutter build web --release`
 
 ## Acceptance Criteria
-- [ ] `firebase.json` serves `build/web` with SPA rewrites supporting `/screening/:id` and `/home`.
-- [ ] `index.html` is not aggressively cached so users always get fresh Web releases on reload.
-- [ ] `docs/DEPLOYMENT.md` clearly covers Web (Firebase Hosting) and Android/iOS (`fvm flutter build` `3.24.5`).
+- [x] `firebase.json` serves `build/web` with SPA rewrites supporting `/screening/:id` and `/home`.
+- [x] `index.html` and bootstrap JS files use `no-cache` headers so users always get fresh Web releases on reload.
+- [x] `docs/DEPLOYMENT.md` clearly covers Web (Firebase Hosting) and Android/iOS (`fvm flutter build` `3.24.5`).
+- [x] `.firebaserc.example` and `.github/workflows/ci_web.yml` added.
+
+## Status Notes
+- Implemented. Pending local `firebase deploy --only hosting` test with your Firebase CLI session.
 
 ## Verification
 - Run `fvm flutter build web --release` and `firebase deploy --only hosting` (or Firebase Hosting preview channel) locally.

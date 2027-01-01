@@ -8,32 +8,37 @@
 
 FLUTTER_VERSION := 3.24.5
 FVM := fvm flutter
+FIREBASE_PROJECT := screeningtbc
+PREVIEW_CHANNEL ?= preview
 
 .DEFAULT_GOAL := help
 
 .PHONY: help version get clean format analyze test verify \
-	run-web build-web deploy-web build-apk build-appbundle
+	run-web build-web firebase-setup deploy-web deploy-web-preview \
+	build-apk build-appbundle
 
 help:
 	@echo "TBC Screening App — Available Targets (FVM Flutter $(FLUTTER_VERSION) / Dart 3.5.4)"
 	@echo ""
 	@echo "  General / Quality:"
-	@echo "    make version          Show active FVM Flutter/Dart version"
-	@echo "    make get              Install dependencies (fvm flutter pub get)"
-	@echo "    make clean            Clean build artifacts and re-fetch deps"
-	@echo "    make format           Format Dart code (fvm dart format lib test)"
-	@echo "    make analyze          Run static analysis (fvm flutter analyze)"
-	@echo "    make test             Run unit & widget tests (fvm flutter test)"
-	@echo "    make verify           Run analyze + test gate before release"
+	@echo "    make version             Show active FVM Flutter/Dart version"
+	@echo "    make get                 Install dependencies (fvm flutter pub get)"
+	@echo "    make clean               Clean build artifacts and re-fetch deps"
+	@echo "    make format              Format Dart code (fvm dart format lib test)"
+	@echo "    make analyze             Run static analysis (fvm flutter analyze)"
+	@echo "    make test                Run unit & widget tests (fvm flutter test)"
+	@echo "    make verify              Run analyze + test gate before release"
 	@echo ""
-	@echo "  Web:"
-	@echo "    make run-web          Run app on Chrome (fvm flutter run -d chrome)"
-	@echo "    make build-web        Build release web bundle (build/web)"
-	@echo "    make deploy-web       Build web & deploy to Firebase Hosting"
+	@echo "  Web & Firebase Hosting:"
+	@echo "    make run-web             Run app on Chrome (fvm flutter run -d chrome)"
+	@echo "    make build-web           Build release web bundle (build/web)"
+	@echo "    make firebase-setup      Sign in & select Firebase project ($(FIREBASE_PROJECT))"
+	@echo "    make deploy-web          Verify, build web & deploy to Firebase Hosting"
+	@echo "    make deploy-web-preview  Verify, build web & deploy preview channel [PREVIEW_CHANNEL=preview]"
 	@echo ""
 	@echo "  Mobile Builds:"
-	@echo "    make build-apk        Build Android release APK"
-	@echo "    make build-appbundle  Build Android release App Bundle (AAB)"
+	@echo "    make build-apk           Verify & build Android release APK"
+	@echo "    make build-appbundle     Verify & build Android release App Bundle (AAB)"
 
 # --- General / Quality ---
 
@@ -58,7 +63,7 @@ test:
 
 verify: analyze test
 
-# --- Web ---
+# --- Web & Firebase Hosting ---
 
 run-web:
 	$(FVM) run -d chrome
@@ -66,8 +71,15 @@ run-web:
 build-web:
 	$(FVM) build web --release
 
-deploy-web: build-web
-	firebase deploy --only hosting
+firebase-setup:
+	firebase login
+	firebase use $(FIREBASE_PROJECT)
+
+deploy-web: verify build-web
+	firebase deploy --only hosting --project $(FIREBASE_PROJECT)
+
+deploy-web-preview: verify build-web
+	firebase hosting:channel:deploy $(PREVIEW_CHANNEL) --project $(FIREBASE_PROJECT)
 
 # --- Mobile Builds ---
 

@@ -1,1 +1,74 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"screeningtbc","appId":"1:352670752461:android:70f8e56ff2f7db3667d384","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"screeningtbc","appId":"1:352670752461:ios:2944ca99e37cc55c67d384","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"screeningtbc","configurations":{"android":"1:352670752461:android:70f8e56ff2f7db3667d384","ios":"1:352670752461:ios:2944ca99e37cc55c67d384","web":"1:352670752461:web:b0b3ea5ab4bb53a767d384"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "screeningtbc",
+          "appId": "1:352670752461:android:70f8e56ff2f7db3667d384",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "screeningtbc",
+          "appId": "1:352670752461:ios:2944ca99e37cc55c67d384",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "screeningtbc",
+          "configurations": {
+            "android": "1:352670752461:android:70f8e56ff2f7db3667d384",
+            "ios": "1:352670752461:ios:2944ca99e37cc55c67d384",
+            "web": "1:352670752461:web:b0b3ea5ab4bb53a767d384"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/@(flutter_bootstrap.js|flutter_service_worker.js|main.dart.js|version.json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/@(assets|icons)/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=604800"
+          }
+        ]
+      }
+    ]
+  }
+}
